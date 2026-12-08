@@ -1,0 +1,26 @@
+{
+  "name": "enteng-browser",
+  "productName": "Enteng Browser",
+  "version": "0.1.0",
+  "description": "Lightweight Arc/Dia-inspired browser with aggressive memory management",
+  "main": "dist/main/index.js",
+  "scripts": {
+    "build:main": "tsc -p tsconfig.json",
+    "build:ui": "bun build src/renderer/app.ts --outdir dist/renderer --target browser",
+    "build": "bun run build:main && bun run build:ui",
+    "start": "bun run build && electron .",
+    "dev": "bun run build && electron . --dev",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@ghostery/adblocker-electron": "latest"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "electron": "45.3.2",
+    "typescript": "^5.7.2"
+  },
+  "trustedDependencies": [
+    "electron"
+  ]
+}

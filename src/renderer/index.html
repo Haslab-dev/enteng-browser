@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data:; script-src 'self';"
+    />
+    <title>Enteng Browser</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div id="app">
+      <aside id="sidebar">
+        <div class="sb-top">
+          <div class="space-badge" id="space-badge">
+            <span class="dot" id="space-dot"></span>
+            <span id="space-name">Work</span>
+          </div>
+          <button id="btn-sleep-all" class="pill-btn" title="Sleep all idle tabs (Cmd+Shift+S)">Sleep</button>
+        </div>
+
+        <div class="sb-scroll">
+          <div id="favorites-grid" class="favorites-grid"></div>
+          <div id="folders-list" class="folders-list"></div>
+          <div class="divider"></div>
+          <div id="tabs-list" class="tabs-list"></div>
+          <button id="btn-new-tab" class="new-tab-btn">
+            <span>+</span>
+            <span>New Tab</span>
+            <span class="kbd">⌘T</span>
+          </button>
+        </div>
+
+        <div class="sb-bottom">
+          <div id="space-switcher" class="space-switcher"></div>
+          <div class="sb-controls">
+            <button id="btn-adblock" class="mini-chip" title="Toggle Adblocker">Shield:ON</button>
+            <button id="btn-autosleep" class="mini-chip" title="Cycle Auto-Sleep timer">3m</button>
+          </div>
+        </div>
+        <div id="ram-bar" class="ram-bar">0 active · 0 zzz · 0 MB</div>
+      </aside>
+
+      <main id="main">
+        <header id="toolbar">
+          <div id="toolbar-left" class="tb-group">
+            <button id="btn-sidebar" class="icon-btn" title="Toggle Sidebar (Cmd+S)">◧</button>
+            <button id="btn-back" class="icon-btn" title="Back">‹</button>
+            <button id="btn-forward" class="icon-btn" title="Forward">›</button>
+            <button id="btn-reload" class="icon-btn" title="Reload (Cmd+R)">↻</button>
+          </div>
+
+          <form id="addr-form" class="addr-form">
+            <input
+              id="addr-input"
+              type="text"
+              placeholder="Search or enter URL (⌘L)..."
+              autocomplete="off"
+              spellcheck="false"
+            />
+          </form>
+
+          <div class="tb-group">
+            <button id="btn-bookmark" class="icon-btn" title="Bookmark current tab">☆</button>
+            <button id="btn-mute" class="icon-btn" title="Mute / Unmute tab">🔊</button>
+            <button id="btn-devtools" class="icon-btn" title="DevTools (Alt+Cmd+I)">⚙</button>
+          </div>
+        </header>
+
+        <section id="empty-view" class="empty-view">
+          <h1>Enteng Browser</h1>
+          <p>Arc/Dia workflow · Electron WebContentsView · Auto-Sleep Memory Engine</p>
+          <div class="shortcut-hints">
+            <span><kbd>⌘T</kbd> Command Bar</span>
+            <span><kbd>⌘S</kbd> Sidebar</span>
+            <span><kbd>⌘⇧C</kbd> Copy URL</span>
+            <span><kbd>⌘⇧S</kbd> Sleep Idle</span>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <!-- Floating Command Bar (Cmd+T) -->
+    <div id="cmd-overlay" class="overlay hidden">
+      <div class="cmd-modal">
+        <input
+          id="cmd-input"
+          type="text"
+          placeholder="Type URL, search Google, or jump to tab..."
+          autocomplete="off"
+          spellcheck="false"
+        />
+        <div id="cmd-results" class="cmd-results"></div>
+      </div>
+    </div>
+
+    <!-- Find in Page (Cmd+F) -->
+    <div id="find-bar" class="find-bar hidden">
+      <input id="find-input" type="text" placeholder="Find in page..." />
+      <button id="find-prev" class="icon-btn">↑</button>
+      <button id="find-next" class="icon-btn">↓</button>
+      <button id="find-close" class="icon-btn">×</button>
+    </div>
+
+    <!-- Downloads & Toast -->
+    <div id="toast" class="toast hidden"></div>
+    <div id="downloads-bar" class="downloads-bar hidden"></div>
+
+    <script src="../../dist/renderer/app.js"></script>
+  </body>
+</html>
