@@ -16,7 +16,7 @@ import {
 import { AdblockManager } from './adblocker'
 import { FaviconCache } from './faviconCache'
 import { HistoryStore } from './historyStore'
-import { detectImportSources, runBrowserImport } from './importer'
+import { detectImportSources, importBookmarksHTML, runBrowserImport } from './importer'
 import { SessionManager } from './sessionManager'
 import { PersistedData, StateStore } from './store'
 import { PasswordVault } from './vault'
@@ -124,6 +124,7 @@ export class BrowserManager {
       'history:search',
       'import:detect',
       'import:run',
+      'import:bookmarksHTML',
       'vault:importCSV',
       'vault:getForPage',
       'vault:list',
@@ -1269,6 +1270,21 @@ export class BrowserManager {
       for (const sp of this.spaces) {
         this.sessionMgr.getSessionForPartition(sp.partition)
       }
+      this.prefetchAllFavicons()
+      this.persistAndEmit()
+      return res
+    })
+    ipcMain.handle('import:bookmarksHTML', async () => {
+      const pick = await dialog.showOpenDialog({
+        title: 'Import Bookmarks HTML (Dia / Chrome / Arc / Firefox)',
+        filters: [{ name: 'HTML Files', extensions: ['html', 'htm'] }],
+        properties: ['openFile']
+      })
+      if (pick.canceled || pick.filePaths.length === 0) {
+        return { foldersImported: 0, bookmarksImported: 0 }
+      }
+      const html = fs.readFileSync(pick.filePaths[0], 'utf-8')
+      const res = importBookmarksHTML(html, this.activeSpaceId, this.folders)
       this.prefetchAllFavicons()
       this.persistAndEmit()
       return res

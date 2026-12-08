@@ -13,6 +13,7 @@ declare global {
         bookmarksImported: number
         historyImported: number
       }>
+      importBookmarksHTML: () => Promise<{ foldersImported: number; bookmarksImported: number }>
       importVaultCSV: () => Promise<{ imported: number }>
       listVault: (query: string) => Promise<VaultListItem[]>
       getVaultDetail: (id: string) => Promise<VaultDetail | null>
@@ -938,6 +939,12 @@ $('new-folder-btn').onclick = () => {
   }
 }
 
+$('btn-import-html').onclick = async () => {
+  const res = await window.enteng.importBookmarksHTML()
+  if (res.foldersImported > 0 || res.bookmarksImported > 0) {
+    importStatusEl.textContent = `Imported ${res.foldersImported} new folder(s) and ${res.bookmarksImported} bookmark(s) from HTML.`
+  }
+}
 $('btn-import-csv').onclick = async () => {
   const res = await window.enteng.importVaultCSV()
   if (res.imported > 0) {

@@ -6,6 +6,8 @@ const api = {
   searchHistory: (query: string): Promise<HistoryEntry[]> => ipcRenderer.invoke('history:search', query),
   detectImportSources: (): Promise<ImportSourceInfo[]> => ipcRenderer.invoke('import:detect'),
   runImport: (sourceId: string): Promise<ImportResult> => ipcRenderer.invoke('import:run', sourceId),
+  importBookmarksHTML: (): Promise<{ foldersImported: number; bookmarksImported: number }> =>
+    ipcRenderer.invoke('import:bookmarksHTML'),
   importVaultCSV: (): Promise<{ imported: number }> => ipcRenderer.invoke('vault:importCSV'),
   listVault: (query: string): Promise<VaultListItem[]> => ipcRenderer.invoke('vault:list', query),
   getVaultDetail: (id: string): Promise<VaultDetail | null> => ipcRenderer.invoke('vault:getDetail', id),

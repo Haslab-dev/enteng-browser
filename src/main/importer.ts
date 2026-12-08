@@ -103,7 +103,20 @@ export function detectImportSources (): ImportSourceInfo[] {
       continue
     }
     const hasSidebar = Boolean(c.sidebarPath && fs.existsSync(c.sidebarPath))
-    const hasBookmarks = fs.existsSync(path.join(c.profileDir, 'Bookmarks'))
+    let hasBookmarks = false
+    const bmPath = path.join(c.profileDir, 'Bookmarks')
+    if (fs.existsSync(bmPath)) {
+      try {
+        const raw = JSON.parse(fs.readFileSync(bmPath, 'utf-8')) as {
+          roots?: Record<string, { children?: unknown[] }>
+        }
+        hasBookmarks = Object.values(raw.roots || {}).some(
+          (r) => Array.isArray(r?.children) && r.children.length > 0
+        )
+      } catch {
+        hasBookmarks = false
+      }
+    }
     const hasHistory = fs.existsSync(path.join(c.profileDir, 'History'))
     const hasPreferences = fs.existsSync(path.join(c.profileDir, 'Preferences'))
     if (hasSidebar || hasBookmarks || hasHistory || hasPreferences) {
@@ -412,6 +425,87 @@ function parseArcSidebar (
   }
 
   return { spacesImported, foldersImported, bookmarksImported }
+}
+
+export function importBookmarksHTML (
+  htmlContent: string,
+  targetSpaceId: string,
+  existingFolders: BookmarkFolder[]
+): { foldersImported: number; bookmarksImported: number } {
+  let foldersImported = 0
+  let bookmarksImported = 0
+  const folderStack: string[] = ['Imported Bookmarks']
+  const byFolder = new Map<string, ShortcutItem[]>()
+
+  const lines = htmlContent.split(/\r?\n/)
+  for (const line of lines) {
+    const h3Match = line.match(/<H3[^>]*>([^<]+)<\/H3>/i)
+    if (h3Match) {
+      const name = decodeHtmlEntities(h3Match[1].trim())
+      if (name) folderStack.push(name)
+      continue
+    }
+    if (/<\/DL>/i.test(line) && folderStack.length > 1) {
+      folderStack.pop()
+      continue
+    }
+    const aMatch = line.match(/<A[^>]+HREF="([^"]+)"[^>]*>([^<]*)<\/A>/i)
+    if (aMatch) {
+      const url = aMatch[1].trim()
+      if (!/^https?:\/\//i.test(url)) continue
+      const title = decodeHtmlEntities((aMatch[2] || shortHost(url)).trim()).slice(0, 60)
+      const folderName = folderStack[folderStack.length - 1] || 'Imported Bookmarks'
+      if (!byFolder.has(folderName)) byFolder.set(folderName, [])
+      const list = byFolder.get(folderName)!
+      if (!list.some((x) => x.url === url)) {
+        list.push({
+          id: `html-${Date.now()}-${list.length}`,
+          title,
+          url,
+          badge: title.slice(0, 2).toUpperCase() || 'BM'
+        })
+      }
+    }
+  }
+
+  for (const [folderName, items] of byFolder.entries()) {
+    if (items.length === 0) continue
+    const existing = existingFolders.find(
+      (f) => f.spaceId === targetSpaceId && f.name.toLowerCase() === folderName.toLowerCase()
+    )
+    if (existing) {
+      for (const it of items) {
+        if (!existing.items.some((x) => x.url === it.url)) {
+          existing.items.push(it)
+          bookmarksImported++
+        }
+      }
+    } else {
+      const vis = pickFolderVisual(folderName)
+      existingFolders.push({
+        id: `fld-html-${Date.now()}-${foldersImported}`,
+        name: folderName,
+        spaceId: targetSpaceId,
+        expanded: false,
+        icon: vis.icon,
+        color: vis.color,
+        items
+      })
+      foldersImported++
+      bookmarksImported += items.length
+    }
+  }
+
+  return { foldersImported, bookmarksImported }
+}
+
+function decodeHtmlEntities (str: string): string {
+  return str
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
 }
 
 function pickFolderVisual (name: string): { icon: string; color: string } {
