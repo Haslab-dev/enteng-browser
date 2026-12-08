@@ -6,6 +6,9 @@ import { StateStore } from './store'
 import { BrowserManager } from './viewManager'
 
 app.setName('Enteng')
+// CR-01: Pure Chrome User-Agent globally (prevents Electron/Enteng leaks in UA & Client Hints)
+const chromeVer = process.versions.chrome || '136.0.0.0'
+app.userAgentFallback = `Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${chromeVer} Safari/537.36`
 // Share renderer processes across same-site tabs to reduce RAM footprint on 8 GB Macs
 app.commandLine.appendSwitch('process-per-site')
 

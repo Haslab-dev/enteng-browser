@@ -855,6 +855,14 @@ export class BrowserManager {
     wc.on('page-favicon-updated', (_e, favicons) => {
       if (favicons.length > 0) {
         tab.favicon = favicons[0]
+        if (tab.sourceId) {
+          const fav = this.favorites.find((f) => f.id === tab.sourceId)
+          if (fav) fav.favicon = favicons[0]
+          for (const fld of this.folders) {
+            const bm = fld.items.find((i) => i.id === tab.sourceId)
+            if (bm) bm.favicon = favicons[0]
+          }
+        }
         this.emitState()
       }
     })

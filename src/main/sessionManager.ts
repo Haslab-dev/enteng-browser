@@ -1,4 +1,4 @@
-import { desktopCapturer, session, Session } from 'electron'
+import { app, desktopCapturer, session, Session } from 'electron'
 import { DownloadStatus } from '../shared/types'
 import { AdblockManager } from './adblocker'
 
@@ -36,14 +36,29 @@ export class SessionManager {
     }
     this.configured.add(partition)
 
-    // CR-01: Sanitize User-Agent so Google Login, Teams, and SSO never see Electron/Enteng tokens
-    const rawUA = sess.getUserAgent()
-    const cleanUA = rawUA
-      .replace(/\s*Electron\/[^\s]+/gi, '')
-      .replace(/\s*Enteng(?:\s*Browser)?\/[^\s]+/gi, '')
-      .replace(/\s{2,}/g, ' ')
-      .trim()
+    // CR-01: Sanitize User-Agent & Sec-CH-UA Client Hints so Google Login, Teams, and SSO see pure Chrome
+    const chromeVer = process.versions.chrome || '136.0.0.0'
+    const majorVer = chromeVer.split('.')[0] || '136'
+    const cleanUA =
+      app.userAgentFallback ||
+      `Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${chromeVer} Safari/537.36`
     sess.setUserAgent(cleanUA)
+
+    sess.webRequest.onBeforeSendHeaders((details, callback) => {
+      const headers = { ...details.requestHeaders }
+      headers['User-Agent'] = cleanUA
+      if (headers['Sec-CH-UA'] || headers['sec-ch-ua']) {
+        const ch = `"Google Chrome";v="${majorVer}", "Chromium";v="${majorVer}", "Not_A Brand";v="24"`
+        delete headers['sec-ch-ua']
+        headers['Sec-CH-UA'] = ch
+      }
+      if (headers['Sec-CH-UA-Full-Version-List'] || headers['sec-ch-ua-full-version-list']) {
+        const chFull = `"Google Chrome";v="${chromeVer}", "Chromium";v="${chromeVer}", "Not_A Brand";v="24.0.0.0"`
+        delete headers['sec-ch-ua-full-version-list']
+        headers['Sec-CH-UA-Full-Version-List'] = chFull
+      }
+      callback({ requestHeaders: headers })
+    })
 
     // Ad & tracker blocking per Space session
     this.adblocker.attachSession(sess)
