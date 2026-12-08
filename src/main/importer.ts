@@ -13,6 +13,36 @@ interface CandidateBrowser {
   basePath: string
   profileDir: string
   sidebarPath?: string
+  isFirefox?: boolean
+}
+
+function resolveChromiumProfileDir (userDataDir: string): string {
+  const def = path.join(userDataDir, 'Default')
+  if (fs.existsSync(def)) return def
+  const p1 = path.join(userDataDir, 'Profile 1')
+  if (fs.existsSync(p1)) return p1
+  try {
+    const entries = fs.readdirSync(userDataDir)
+    const found = entries.find((e) => e.startsWith('Profile ') && fs.existsSync(path.join(userDataDir, e, 'History')))
+    if (found) return path.join(userDataDir, found)
+  } catch {
+    // ignore
+  }
+  return def
+}
+
+function resolveFirefoxProfileDir (profilesDir: string): string {
+  try {
+    const entries = fs.readdirSync(profilesDir)
+    const preferred =
+      entries.find((e) => e.includes('default-release') && fs.existsSync(path.join(profilesDir, e, 'places.sqlite'))) ||
+      entries.find((e) => e.includes('default') && fs.existsSync(path.join(profilesDir, e, 'places.sqlite'))) ||
+      entries.find((e) => fs.existsSync(path.join(profilesDir, e, 'places.sqlite')))
+    if (preferred) return path.join(profilesDir, preferred)
+  } catch {
+    // ignore
+  }
+  return profilesDir
 }
 
 function getCandidateBrowsers (): CandidateBrowser[] {
@@ -22,20 +52,33 @@ function getCandidateBrowsers (): CandidateBrowser[] {
       id: 'arc',
       name: 'Arc',
       basePath: path.join(appSupport, 'Arc'),
-      profileDir: path.join(appSupport, 'Arc', 'User Data', 'Default'),
+      profileDir: resolveChromiumProfileDir(path.join(appSupport, 'Arc', 'User Data')),
       sidebarPath: path.join(appSupport, 'Arc', 'StorableSidebar.json')
     },
     {
       id: 'dia',
       name: 'Dia',
       basePath: path.join(appSupport, 'Dia'),
-      profileDir: path.join(appSupport, 'Dia', 'User Data', 'Default')
+      profileDir: resolveChromiumProfileDir(path.join(appSupport, 'Dia', 'User Data'))
     },
     {
       id: 'chrome',
       name: 'Google Chrome',
       basePath: path.join(appSupport, 'Google', 'Chrome'),
-      profileDir: path.join(appSupport, 'Google', 'Chrome', 'Default')
+      profileDir: resolveChromiumProfileDir(path.join(appSupport, 'Google', 'Chrome'))
+    },
+    {
+      id: 'brave',
+      name: 'Brave',
+      basePath: path.join(appSupport, 'BraveSoftware', 'Brave-Browser'),
+      profileDir: resolveChromiumProfileDir(path.join(appSupport, 'BraveSoftware', 'Brave-Browser'))
+    },
+    {
+      id: 'firefox',
+      name: 'Firefox',
+      basePath: path.join(appSupport, 'Firefox', 'Profiles'),
+      profileDir: resolveFirefoxProfileDir(path.join(appSupport, 'Firefox', 'Profiles')),
+      isFirefox: true
     }
   ]
 }
@@ -44,6 +87,21 @@ export function detectImportSources (): ImportSourceInfo[] {
   const results: ImportSourceInfo[] = []
   for (const c of getCandidateBrowsers()) {
     if (!fs.existsSync(c.basePath)) continue
+    if (c.isFirefox) {
+      const hasPlaces = fs.existsSync(path.join(c.profileDir, 'places.sqlite'))
+      if (hasPlaces) {
+        results.push({
+          id: c.id,
+          name: c.name,
+          basePath: c.basePath,
+          hasSidebar: false,
+          hasBookmarks: true,
+          hasHistory: true,
+          hasPreferences: false
+        })
+      }
+      continue
+    }
     const hasSidebar = Boolean(c.sidebarPath && fs.existsSync(c.sidebarPath))
     const hasBookmarks = fs.existsSync(path.join(c.profileDir, 'Bookmarks'))
     const hasHistory = fs.existsSync(path.join(c.profileDir, 'History'))
@@ -83,6 +141,18 @@ export async function runBrowserImport (
     bookmarksImported: 0,
     historyImported: 0,
     searchEngineUpdated: false
+  }
+
+  if (candidate.isFirefox) {
+    const placesPath = path.join(candidate.profileDir, 'places.sqlite')
+    if (fs.existsSync(placesPath)) {
+      const ffBm = await readFirefoxBookmarks(placesPath, targetSpaceId, existingFolders)
+      result.foldersImported += ffBm.foldersImported
+      result.bookmarksImported += ffBm.bookmarksImported
+      const ffHist = await readFirefoxHistory(placesPath)
+      result.historyImported = onHistory(ffHist)
+    }
+    return result
   }
 
   // 1. Arc StorableSidebar.json (Spaces + Top Apps Favorites + Grouped Folders)
@@ -489,4 +559,101 @@ function extractSearchEngine (prefsPath: string): string | null {
     // ignore
   }
   return null
+}
+
+async function readFirefoxHistory (placesPath: string): Promise<HistoryEntry[]> {
+  const tmpCopy = path.join(os.tmpdir(), `enteng-ff-hist-${Date.now()}.sqlite`)
+  try {
+    fs.copyFileSync(placesPath, tmpCopy)
+    const query =
+      "SELECT url, title, visit_count, last_visit_date FROM moz_places WHERE url LIKE 'http%' ORDER BY last_visit_date DESC LIMIT 2000;"
+    const { stdout } = await execFileAsync('sqlite3', [tmpCopy, '-json', query], { maxBuffer: 10 * 1024 * 1024 })
+    const rows = JSON.parse(stdout || '[]') as Array<{
+      url: string
+      title: string
+      visit_count: number
+      last_visit_date: number
+    }>
+    return rows.map((r) => ({
+      url: r.url,
+      title: r.title || r.url,
+      visitCount: Number(r.visit_count) || 1,
+      lastVisited: Math.max(0, Math.round(Number(r.last_visit_date) / 1000))
+    }))
+  } catch (err) {
+    console.warn('[importer] firefox history failed:', err)
+    return []
+  } finally {
+    try {
+      fs.unlinkSync(tmpCopy)
+    } catch {
+      // ignore
+    }
+  }
+}
+
+async function readFirefoxBookmarks (
+  placesPath: string,
+  targetSpaceId: string,
+  existingFolders: BookmarkFolder[]
+): Promise<{ foldersImported: number; bookmarksImported: number }> {
+  const tmpCopy = path.join(os.tmpdir(), `enteng-ff-bm-${Date.now()}.sqlite`)
+  let foldersImported = 0
+  let bookmarksImported = 0
+  try {
+    fs.copyFileSync(placesPath, tmpCopy)
+    const query =
+      "SELECT b.title AS title, p.url AS url, COALESCE(parent.title, 'Firefox') AS folder FROM moz_bookmarks b JOIN moz_places p ON b.fk = p.id LEFT JOIN moz_bookmarks parent ON b.parent = parent.id WHERE b.type = 1 AND p.url LIKE 'http%';"
+    const { stdout } = await execFileAsync('sqlite3', [tmpCopy, '-json', query], { maxBuffer: 10 * 1024 * 1024 })
+    const rows = JSON.parse(stdout || '[]') as Array<{ title: string; url: string; folder: string }>
+    const byFolder = new Map<string, ShortcutItem[]>()
+    for (const r of rows) {
+      const fName = (r.folder || 'Firefox').trim() || 'Firefox'
+      if (!byFolder.has(fName)) byFolder.set(fName, [])
+      const list = byFolder.get(fName)!
+      const title = (r.title || shortHost(r.url)).slice(0, 60)
+      if (!list.some((x) => x.url === r.url)) {
+        list.push({
+          id: `ff-${Date.now()}-${list.length}`,
+          title,
+          url: r.url,
+          badge: title.slice(0, 2).toUpperCase() || 'FF'
+        })
+      }
+    }
+    for (const [fName, items] of byFolder.entries()) {
+      if (items.length === 0) continue
+      const vis = pickFolderVisual(fName)
+      const existing = existingFolders.find((f) => f.spaceId === targetSpaceId && f.name === fName)
+      if (existing) {
+        for (const it of items) {
+          if (!existing.items.some((x) => x.url === it.url)) {
+            existing.items.push(it)
+            bookmarksImported++
+          }
+        }
+      } else {
+        existingFolders.push({
+          id: `fld-ff-${Date.now()}-${foldersImported}`,
+          name: fName,
+          spaceId: targetSpaceId,
+          expanded: false,
+          icon: vis.icon,
+          color: vis.color,
+          items
+        })
+        foldersImported++
+        bookmarksImported += items.length
+      }
+    }
+  } catch (err) {
+    console.warn('[importer] firefox bookmarks failed:', err)
+  } finally {
+    try {
+      fs.unlinkSync(tmpCopy)
+    } catch {
+      // ignore
+    }
+  }
+  return { foldersImported, bookmarksImported }
 }
