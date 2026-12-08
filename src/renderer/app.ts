@@ -1,12 +1,26 @@
-import { AppStateSnapshot } from '../shared/types'
+import { AppStateSnapshot, HistoryEntry, ImportSourceInfo } from '../shared/types'
 
 declare global {
   interface Window {
     enteng: {
       getState: () => Promise<AppStateSnapshot>
+      searchHistory: (query: string) => Promise<HistoryEntry[]>
+      detectImportSources: () => Promise<ImportSourceInfo[]>
+      runImport: (sourceId: string) => Promise<{
+        spacesImported: number
+        foldersImported: number
+        bookmarksImported: number
+        historyImported: number
+      }>
+      importVaultCSV: () => Promise<{ imported: number }>
       openTab: (url: string) => void
       selectTab: (tabId: string) => void
+      toggleSplit: (tabId: string) => void
       closeTab: (tabId: string) => void
+      togglePinTab: (tabId: string) => void
+      pinActiveToFavorites: () => void
+      createSpace: (name: string) => void
+      createFolder: (name: string) => void
       navigate: (input: string) => void
       switchSpace: (spaceId: string) => void
       toggleSidebar: () => void
@@ -19,11 +33,13 @@ declare global {
       back: () => void
       forward: () => void
       reload: () => void
-      toggleMute: () => void
+      toggleMute: (tabId?: string) => void
       toggleDevTools: () => void
       findInPage: (query: string, forward: boolean) => void
       stopFindInPage: () => void
-      setOverlayState: (commandBar: boolean, findBar: boolean) => void
+      closePeek: () => void
+      expandPeek: () => void
+      setOverlayOpen: (open: boolean) => void
       onState: (cb: (state: AppStateSnapshot) => void) => void
       onShortcut: (channel: string, cb: (payload?: unknown) => void) => void
     }
@@ -33,7 +49,10 @@ declare global {
 let state: AppStateSnapshot | null = null
 let commandBarOpen = false
 let findBarOpen = false
+let importOpen = false
 let cmdSelectedIndex = 0
+let historyMatches: HistoryEntry[] = []
+let inlineCreateTarget: 'space' | 'folder' | null = null
 let toastTimer: ReturnType<typeof setTimeout> | null = null
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T
@@ -50,9 +69,17 @@ const ramBarEl = $<HTMLElement>('ram-bar')
 const btnAdblockEl = $<HTMLButtonElement>('btn-adblock')
 const btnAutoSleepEl = $<HTMLButtonElement>('btn-autosleep')
 
+const inlineCreateBoxEl = $<HTMLElement>('inline-create-box')
+const inlineCreateInputEl = $<HTMLInputElement>('inline-create-input')
+
+const miniPlayerEl = $<HTMLElement>('mini-player')
+const miniPlayerTitleEl = $<HTMLElement>('mini-player-title')
+const miniPlayerMuteEl = $<HTMLButtonElement>('mini-player-mute')
+
 const btnBackEl = $<HTMLButtonElement>('btn-back')
 const btnForwardEl = $<HTMLButtonElement>('btn-forward')
 const btnReloadEl = $<HTMLButtonElement>('btn-reload')
+const btnPinFavEl = $<HTMLButtonElement>('btn-pin-fav')
 const btnBookmarkEl = $<HTMLButtonElement>('btn-bookmark')
 const btnMuteEl = $<HTMLButtonElement>('btn-mute')
 const btnDevToolsEl = $<HTMLButtonElement>('btn-devtools')
@@ -62,6 +89,14 @@ const addrInputEl = $<HTMLInputElement>('addr-input')
 const cmdOverlayEl = $<HTMLElement>('cmd-overlay')
 const cmdInputEl = $<HTMLInputElement>('cmd-input')
 const cmdResultsEl = $<HTMLElement>('cmd-results')
+
+const importOverlayEl = $<HTMLElement>('import-overlay')
+const importSourcesEl = $<HTMLElement>('import-sources')
+const vaultStatsEl = $<HTMLElement>('vault-stats')
+const importStatusEl = $<HTMLElement>('import-status')
+
+const peekOverlayEl = $<HTMLElement>('peek-overlay')
+const peekUrlEl = $<HTMLElement>('peek-url')
 
 const findBarEl = $<HTMLElement>('find-bar')
 const findInputEl = $<HTMLInputElement>('find-input')
@@ -82,7 +117,7 @@ function showToast (msg: string): void {
 }
 
 function syncOverlays (): void {
-  window.enteng.setOverlayState(commandBarOpen, findBarOpen)
+  window.enteng.setOverlayOpen(commandBarOpen || findBarOpen || importOpen)
 }
 
 function openCommandBar (): void {
@@ -90,7 +125,7 @@ function openCommandBar (): void {
   cmdSelectedIndex = 0
   cmdOverlayEl.classList.remove('hidden')
   cmdInputEl.value = ''
-  renderCommandResults()
+  void refreshCommandHistory('')
   syncOverlays()
   cmdInputEl.focus()
 }
@@ -99,6 +134,11 @@ function closeCommandBar (): void {
   commandBarOpen = false
   cmdOverlayEl.classList.add('hidden')
   syncOverlays()
+}
+
+async function refreshCommandHistory (q: string): Promise<void> {
+  historyMatches = await window.enteng.searchHistory(q)
+  renderCommandResults()
 }
 
 function openFindBar (): void {
@@ -116,6 +156,51 @@ function closeFindBar (): void {
   syncOverlays()
 }
 
+async function openImportModal (): Promise<void> {
+  importOpen = true
+  importStatusEl.textContent = ''
+  importOverlayEl.classList.remove('hidden')
+  syncOverlays()
+
+  const sources = await window.enteng.detectImportSources()
+  importSourcesEl.innerHTML = ''
+  if (sources.length === 0) {
+    importSourcesEl.innerHTML = '<div class="cmd-item-sub">No Arc, Dia, or Chrome profiles detected.</div>'
+  } else {
+    for (const src of sources) {
+      const card = document.createElement('div')
+      card.className = 'import-card'
+      const flags = [
+        src.hasSidebar ? 'Spaces' : '',
+        src.hasBookmarks ? 'Bookmarks' : '',
+        src.hasHistory ? 'History' : '',
+        src.hasPreferences ? 'Prefs' : ''
+      ]
+        .filter(Boolean)
+        .join(' · ')
+      card.innerHTML = `<div><strong>${escapeHTML(src.name)}</strong><div class="cmd-item-sub">${escapeHTML(flags)}</div></div>`
+      const btn = document.createElement('button')
+      btn.className = 'pill-btn'
+      btn.textContent = 'Import All'
+      btn.onclick = async () => {
+        btn.disabled = true
+        btn.textContent = 'Importing...'
+        const res = await window.enteng.runImport(src.id)
+        btn.textContent = 'Done'
+        importStatusEl.textContent = `Imported ${res.spacesImported} spaces, ${res.foldersImported} folders, ${res.bookmarksImported} bookmarks, ${res.historyImported} history items.`
+      }
+      card.appendChild(btn)
+      importSourcesEl.appendChild(card)
+    }
+  }
+}
+
+function closeImportModal (): void {
+  importOpen = false
+  importOverlayEl.classList.add('hidden')
+  syncOverlays()
+}
+
 function getCommandCandidates (): CommandCandidate[] {
   const q = cmdInputEl.value.trim()
   const lower = q.toLowerCase()
@@ -124,7 +209,7 @@ function getCommandCandidates (): CommandCandidate[] {
   if (q) {
     const isUrl = !q.includes(' ') && (q.includes('.') || q.startsWith('http') || q.startsWith('localhost'))
     items.push({
-      label: isUrl ? `Open ${q}` : `Search Google for "${q}"`,
+      label: isUrl ? `Open ${q}` : `Search for "${q}"`,
       sub: 'New Tab',
       run: () => window.enteng.openTab(q)
     })
@@ -152,6 +237,16 @@ function getCommandCandidates (): CommandCandidate[] {
     }
   }
 
+  for (const h of historyMatches) {
+    if (!items.some((x) => x.sub === h.url)) {
+      items.push({
+        label: `History: ${h.title || h.url}`,
+        sub: h.url,
+        run: () => window.enteng.openTab(h.url)
+      })
+    }
+  }
+
   if (!lower || 'sleep'.includes(lower)) {
     items.push({
       label: 'Action: Sleep All Idle Tabs',
@@ -160,7 +255,15 @@ function getCommandCandidates (): CommandCandidate[] {
     })
   }
 
-  return items.slice(0, 12)
+  if (!lower || 'import'.includes(lower) || 'arc'.includes(lower)) {
+    items.push({
+      label: 'Action: Open Arc / Dia / Chrome Migration',
+      sub: 'Import Spaces, Bookmarks, History & Passwords',
+      run: () => void openImportModal()
+    })
+  }
+
+  return items.slice(0, 14)
 }
 
 function renderCommandResults (): void {
@@ -185,7 +288,6 @@ function render (s: AppStateSnapshot): void {
   const activeSpace = s.spaces.find((sp) => sp.id === s.activeSpaceId) || s.spaces[0]
   const activeTab = s.tabs.find((t) => t.id === s.activeTabId)
 
-  // Sidebar & toolbar visibility
   sidebarEl.classList.toggle('hidden', !s.settings.sidebarVisible)
   toolbarEl.classList.toggle('with-traffic-lights', !s.settings.sidebarVisible)
 
@@ -207,7 +309,8 @@ function render (s: AppStateSnapshot): void {
 
   // Bookmark Folders
   foldersListEl.innerHTML = ''
-  for (const fld of s.folders) {
+  const spaceFolders = s.folders.filter((f) => f.spaceId === s.activeSpaceId || f.spaceId === 'work')
+  for (const fld of spaceFolders) {
     const hdr = document.createElement('button')
     hdr.className = 'folder-hdr'
     hdr.innerHTML = `<span>${fld.expanded ? '▾' : '▸'}</span><span style="flex:1">${escapeHTML(fld.name)}</span><span class="tab-tag">${fld.items.length}</span>`
@@ -230,8 +333,9 @@ function render (s: AppStateSnapshot): void {
   tabsListEl.innerHTML = ''
   const spaceTabs = s.tabs.filter((t) => t.spaceId === s.activeSpaceId)
   for (const tab of spaceTabs) {
+    const isSplit = tab.id === s.splitTabId
     const row = document.createElement('div')
-    row.className = `tab-row${tab.id === s.activeTabId ? ' active' : ''}${tab.sleeping ? ' sleeping' : ''}${tab.loading ? ' loading' : ''}`
+    row.className = `tab-row${tab.id === s.activeTabId ? ' active' : ''}${isSplit ? ' split' : ''}${tab.sleeping ? ' sleeping' : ''}${tab.loading ? ' loading' : ''}`
     row.onclick = () => window.enteng.selectTab(tab.id)
 
     const dot = document.createElement('span')
@@ -239,7 +343,7 @@ function render (s: AppStateSnapshot): void {
 
     const title = document.createElement('span')
     title.className = 'tab-title'
-    title.textContent = `${tab.audible && !tab.muted ? '♪ ' : ''}${tab.title || tab.url}`
+    title.textContent = `${tab.pinned ? '📌 ' : ''}${tab.audible && !tab.muted ? '♪ ' : ''}${tab.title || tab.url}`
 
     row.appendChild(dot)
     row.appendChild(title)
@@ -259,7 +363,29 @@ function render (s: AppStateSnapshot): void {
     const actions = document.createElement('div')
     actions.className = 'tab-actions'
 
-    if (!tab.sleeping && tab.id !== s.activeTabId) {
+    const pinBtn = document.createElement('button')
+    pinBtn.className = 'tab-mini-btn'
+    pinBtn.textContent = '📌'
+    pinBtn.title = tab.pinned ? 'Unpin tab' : 'Pin tab (Cmd+W resets URL)'
+    pinBtn.onclick = (e) => {
+      e.stopPropagation()
+      window.enteng.togglePinTab(tab.id)
+    }
+    actions.appendChild(pinBtn)
+
+    if (tab.id !== s.activeTabId && s.activeTabId) {
+      const splitBtn = document.createElement('button')
+      splitBtn.className = 'tab-mini-btn'
+      splitBtn.textContent = '◫'
+      splitBtn.title = isSplit ? 'Close Split View' : 'Open in Split View'
+      splitBtn.onclick = (e) => {
+        e.stopPropagation()
+        window.enteng.toggleSplit(tab.id)
+      }
+      actions.appendChild(splitBtn)
+    }
+
+    if (!tab.sleeping && tab.id !== s.activeTabId && !isSplit) {
       const sleepBtn = document.createElement('button')
       sleepBtn.className = 'tab-mini-btn'
       sleepBtn.textContent = '☾'
@@ -280,8 +406,21 @@ function render (s: AppStateSnapshot): void {
       window.enteng.closeTab(tab.id)
     }
     actions.appendChild(closeBtn)
+
     row.appendChild(actions)
     tabsListEl.appendChild(row)
+  }
+
+  // Mini-Player for active call/audio
+  if (s.miniPlayerTab) {
+    const mp = s.miniPlayerTab
+    miniPlayerEl.classList.remove('hidden')
+    miniPlayerTitleEl.textContent = mp.title || mp.url
+    miniPlayerMuteEl.textContent = mp.muted ? '🔇' : '🔊'
+    $<HTMLElement>('mini-player-jump').onclick = () => window.enteng.selectTab(mp.id)
+    miniPlayerMuteEl.onclick = () => window.enteng.toggleMute(mp.id)
+  } else {
+    miniPlayerEl.classList.add('hidden')
   }
 
   // Space Switcher
@@ -300,12 +439,22 @@ function render (s: AppStateSnapshot): void {
   btnAdblockEl.classList.toggle('on', s.settings.adblockEnabled)
   btnAutoSleepEl.textContent = s.settings.autoSleepMinutes > 0 ? `${s.settings.autoSleepMinutes}m` : 'Off'
   ramBarEl.textContent = `${s.memory.activeTabs} active · ${s.memory.sleepingTabs} zzz · ${s.memory.totalMemoryMB} MB`
+  vaultStatsEl.textContent = `${s.vaultCount} saved credential(s) · ${s.historyCount} history URL(s)`
+
+  // Peek overlay
+  if (s.peekUrl) {
+    peekUrlEl.textContent = s.peekUrl
+    peekOverlayEl.classList.remove('hidden')
+  } else {
+    peekOverlayEl.classList.add('hidden')
+  }
 
   // Toolbar state
   btnBackEl.disabled = !activeTab || !activeTab.canGoBack
   btnForwardEl.disabled = !activeTab || !activeTab.canGoForward
   btnReloadEl.disabled = !activeTab
   btnReloadEl.textContent = activeTab?.loading ? '✕' : '↻'
+  btnPinFavEl.disabled = !activeTab
   btnBookmarkEl.disabled = !activeTab
   btnMuteEl.disabled = !activeTab
   btnMuteEl.textContent = activeTab?.muted ? '🔇' : '🔊'
@@ -329,13 +478,61 @@ function escapeHTML (str: string): string {
   return str.replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch] || ch))
 }
 
+function openInlineCreate (target: 'space' | 'folder'): void {
+  inlineCreateTarget = target
+  inlineCreateInputEl.placeholder = target === 'space' ? 'New Space name...' : 'New Folder name...'
+  inlineCreateInputEl.value = ''
+  inlineCreateBoxEl.classList.remove('hidden')
+  inlineCreateInputEl.focus()
+}
+
+function submitInlineCreate (): void {
+  const val = inlineCreateInputEl.value.trim()
+  if (val && inlineCreateTarget === 'space') {
+    window.enteng.createSpace(val)
+  } else if (val && inlineCreateTarget === 'folder') {
+    window.enteng.createFolder(val)
+  }
+  inlineCreateTarget = null
+  inlineCreateBoxEl.classList.add('hidden')
+}
+
 // Event bindings
 $('btn-sidebar').onclick = () => window.enteng.toggleSidebar()
 $('btn-sleep-all').onclick = () => window.enteng.sleepAllIdle()
+$('btn-import').onclick = () => void openImportModal()
+$('import-close').onclick = () => closeImportModal()
+$('btn-import-csv').onclick = async () => {
+  const res = await window.enteng.importVaultCSV()
+  if (res.imported > 0) {
+    importStatusEl.textContent = `Imported ${res.imported} credential(s) into Keychain Vault.`
+  }
+}
 $('btn-new-tab').onclick = () => openCommandBar()
+$('btn-add-folder').onclick = () => openInlineCreate('folder')
+$('btn-add-space').onclick = () => openInlineCreate('space')
+$('inline-create-ok').onclick = () => submitInlineCreate()
+inlineCreateInputEl.onkeydown = (e) => {
+  if (e.key === 'Enter') submitInlineCreate()
+  else if (e.key === 'Escape') {
+    inlineCreateTarget = null
+    inlineCreateBoxEl.classList.add('hidden')
+  }
+}
+
+$('peek-close').onclick = () => window.enteng.closePeek()
+$('peek-expand').onclick = () => window.enteng.expandPeek()
+peekOverlayEl.onclick = (e) => {
+  if (e.target === peekOverlayEl) window.enteng.closePeek()
+}
+
 btnBackEl.onclick = () => window.enteng.back()
 btnForwardEl.onclick = () => window.enteng.forward()
 btnReloadEl.onclick = () => window.enteng.reload()
+btnPinFavEl.onclick = () => {
+  window.enteng.pinActiveToFavorites()
+  showToast('Pinned to Favorites')
+}
 btnBookmarkEl.onclick = () => {
   window.enteng.bookmarkActive()
   showToast('Bookmarked to folder')
@@ -361,10 +558,13 @@ addrFormEl.onsubmit = (e) => {
 cmdOverlayEl.onclick = (e) => {
   if (e.target === cmdOverlayEl) closeCommandBar()
 }
+importOverlayEl.onclick = (e) => {
+  if (e.target === importOverlayEl) closeImportModal()
+}
 
 cmdInputEl.oninput = () => {
   cmdSelectedIndex = 0
-  renderCommandResults()
+  void refreshCommandHistory(cmdInputEl.value.trim())
 }
 
 cmdInputEl.onkeydown = (e) => {
@@ -411,6 +611,10 @@ window.enteng.onShortcut('shortcut:addressBar', () => {
   addrInputEl.select()
 })
 window.enteng.onShortcut('shortcut:closeActiveTab', () => {
+  if (state?.peekUrl) {
+    window.enteng.closePeek()
+    return
+  }
   if (state?.activeTabId) window.enteng.closeTab(state.activeTabId)
 })
 window.enteng.onShortcut('shortcut:find', () => openFindBar())

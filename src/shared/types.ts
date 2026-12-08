@@ -27,10 +27,12 @@ export interface TabState {
   url: string
   favicon?: string
   pinned?: boolean
+  pinnedUrl?: string
   sleeping: boolean
   loading: boolean
   audible: boolean
   muted: boolean
+  capturingMedia?: boolean
   canGoBack: boolean
   canGoForward: boolean
   scrollY: number
@@ -38,11 +40,20 @@ export interface TabState {
   protectedReason?: string
 }
 
+export interface HistoryEntry {
+  url: string
+  title: string
+  visitCount: number
+  lastVisited: number
+}
+
 export interface BrowserSettings {
   sidebarVisible: boolean
   sidebarWidth: number
   autoSleepMinutes: number
+  archiveHours: number
   adblockEnabled: boolean
+  searchEngineUrl: string
 }
 
 export interface DownloadStatus {
@@ -59,6 +70,30 @@ export interface MemoryStats {
   totalMemoryMB: number
 }
 
+export interface ImportSourceInfo {
+  id: string
+  name: string
+  basePath: string
+  hasSidebar: boolean
+  hasBookmarks: boolean
+  hasHistory: boolean
+  hasPreferences: boolean
+}
+
+export interface ImportResult {
+  spacesImported: number
+  foldersImported: number
+  bookmarksImported: number
+  historyImported: number
+  searchEngineUpdated: boolean
+}
+
+export interface CredentialPromptItem {
+  id: string
+  username: string
+  password: string
+}
+
 export interface AppStateSnapshot {
   spaces: Space[]
   activeSpaceId: string
@@ -66,7 +101,12 @@ export interface AppStateSnapshot {
   folders: BookmarkFolder[]
   tabs: TabState[]
   activeTabId: string | null
+  splitTabId: string | null
+  peekUrl: string | null
+  miniPlayerTab: TabState | null
   settings: BrowserSettings
   memory: MemoryStats
   downloads: DownloadStatus[]
+  historyCount: number
+  vaultCount: number
 }

@@ -56,7 +56,9 @@ const DEFAULT_DATA: PersistedData = {
     sidebarVisible: true,
     sidebarWidth: 248,
     autoSleepMinutes: 3,
-    adblockEnabled: true
+    archiveHours: 24,
+    adblockEnabled: true,
+    searchEngineUrl: 'https://www.google.com/search?q='
   }
 }
 

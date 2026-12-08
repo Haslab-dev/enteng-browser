@@ -1,4 +1,5 @@
-import { app, BaseWindow, clipboard, ipcMain, WebContentsView } from 'electron'
+import { app, BaseWindow, clipboard, dialog, ipcMain, WebContentsView } from 'electron'
+import * as fs from 'fs'
 import * as path from 'path'
 import { URL } from 'url'
 import {
@@ -12,8 +13,11 @@ import {
   TabState
 } from '../shared/types'
 import { AdblockManager } from './adblocker'
+import { HistoryStore } from './historyStore'
+import { detectImportSources, runBrowserImport } from './importer'
 import { SessionManager } from './sessionManager'
 import { PersistedData, StateStore } from './store'
+import { PasswordVault } from './vault'
 
 const TOOLBAR_HEIGHT = 44
 
@@ -29,6 +33,8 @@ export class BrowserManager {
   private store: StateStore
   private adblocker: AdblockManager
   private sessionMgr: SessionManager
+  private history: HistoryStore
+  private vault: PasswordVault
 
   private spaces: Space[]
   private activeSpaceId: string
@@ -36,12 +42,15 @@ export class BrowserManager {
   private folders: BookmarkFolder[]
   private tabs: TabState[]
   private activeTabId: string | null
+  private splitTabId: string | null = null
   private settings: BrowserSettings
 
   private views = new Map<string, WebContentsView>()
+  private peekView: WebContentsView | null = null
+  private peekUrl: string | null = null
   private downloads = new Map<string, DownloadStatus>()
-  private commandBarOpen = false
-  private findInPageOpen = false
+
+  private overlayOpen = false
   private sleepTimer: NodeJS.Timeout | null = null
   private memTimer: NodeJS.Timeout | null = null
   private lastMemory: MemoryStats = { activeTabs: 0, sleepingTabs: 0, totalMemoryMB: 0 }
@@ -51,6 +60,8 @@ export class BrowserManager {
     this.uiView = uiView
     this.store = store
     this.adblocker = adblocker
+    this.history = new HistoryStore()
+    this.vault = new PasswordVault()
     this.sessionMgr = new SessionManager(adblocker, (dl) => {
       this.downloads.set(dl.id, dl)
       this.emitState()
@@ -71,7 +82,6 @@ export class BrowserManager {
     this.activeTabId = data.activeTabId
     this.settings = data.settings
 
-    // Ensure every space session is initialized (with adblocker & permissions)
     for (const sp of this.spaces) {
       this.sessionMgr.getSessionForPartition(sp.partition)
     }
@@ -95,7 +105,9 @@ export class BrowserManager {
   shutdown (): void {
     if (this.sleepTimer) clearInterval(this.sleepTimer)
     if (this.memTimer) clearInterval(this.memTimer)
+    this.closePeek()
     this.store.saveNow(this.snapshotForPersist())
+    this.history.saveNow()
     for (const view of this.views.values()) {
       try {
         view.webContents.close()
@@ -110,42 +122,60 @@ export class BrowserManager {
     const [winW, winH] = this.win.getContentSize()
     this.uiView.setBounds({ x: 0, y: 0, width: winW, height: winH })
 
-    const activeView = this.activeTabId ? this.views.get(this.activeTabId) : undefined
-    if (!activeView) return
-
-    // When Command Bar or Find-in-Page overlay is open, keep webview below or behind UI
-    // Note: in Electron BaseWindow, later-added child views are on top; we keep uiView on top
-    // only when overlays are open, otherwise we size WebContentsView to the content area.
     const sidebarW = this.settings.sidebarVisible ? this.settings.sidebarWidth : 0
-    const bounds = {
-      x: sidebarW,
-      y: TOOLBAR_HEIGHT,
-      width: Math.max(0, winW - sidebarW),
-      height: Math.max(0, winH - TOOLBAR_HEIGHT)
+    const availW = Math.max(0, winW - sidebarW)
+    const availH = Math.max(0, winH - TOOLBAR_HEIGHT)
+
+    const activeView = this.activeTabId ? this.views.get(this.activeTabId) : undefined
+    const splitView =
+      this.splitTabId && this.splitTabId !== this.activeTabId ? this.views.get(this.splitTabId) : undefined
+
+    if (activeView && splitView) {
+      const leftW = Math.floor(availW / 2) - 1
+      const rightW = Math.max(0, availW - leftW - 2)
+      activeView.setBounds({ x: sidebarW, y: TOOLBAR_HEIGHT, width: leftW, height: availH })
+      splitView.setBounds({ x: sidebarW + leftW + 2, y: TOOLBAR_HEIGHT, width: rightW, height: availH })
+    } else if (activeView) {
+      activeView.setBounds({ x: sidebarW, y: TOOLBAR_HEIGHT, width: availW, height: availH })
     }
-    activeView.setBounds(bounds)
+
+    if (this.peekView) {
+      const pw = Math.round(winW * 0.72)
+      const ph = Math.round(winH * 0.76)
+      const px = Math.round((winW - pw) / 2)
+      const py = Math.round((winH - ph) / 2) + 18
+      this.peekView.setBounds({ x: px, y: py, width: pw, height: ph })
+    }
   }
 
-  setOverlayState (commandBar: boolean, findBar: boolean): void {
-    this.commandBarOpen = commandBar
-    this.findInPageOpen = findBar
+  setOverlayOpen (open: boolean): void {
+    this.overlayOpen = open
     this.syncZOrder()
   }
 
   private syncZOrder (): void {
-    // Ensure uiView stays on top when Command Bar or Find-in-Page overlay is active
-    if (this.commandBarOpen || this.findInPageOpen) {
+    if (this.overlayOpen) {
       this.win.contentView.addChildView(this.uiView)
-    } else if (this.activeTabId) {
-      const activeView = this.views.get(this.activeTabId)
-      if (activeView) {
-        this.win.contentView.addChildView(activeView)
+      if (this.peekView) {
+        this.win.contentView.addChildView(this.peekView)
       }
+      return
+    }
+    if (this.activeTabId) {
+      const activeView = this.views.get(this.activeTabId)
+      if (activeView) this.win.contentView.addChildView(activeView)
+    }
+    if (this.splitTabId && this.splitTabId !== this.activeTabId) {
+      const splitView = this.views.get(this.splitTabId)
+      if (splitView) this.win.contentView.addChildView(splitView)
+    }
+    if (this.peekView) {
+      this.win.contentView.addChildView(this.peekView)
     }
   }
 
   openTab (rawInput: string, focus = true): TabState {
-    const url = normalizeInputURL(rawInput)
+    const url = this.normalizeInputURL(rawInput)
     const id = `tab-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
     const tab: TabState = {
       id,
@@ -174,32 +204,71 @@ export class BrowserManager {
     const tab = this.tabs.find((t) => t.id === tabId)
     if (!tab) return
 
-    // Hide previous active view
-    if (this.activeTabId && this.activeTabId !== tabId) {
+    if (this.activeTabId && this.activeTabId !== tabId && this.activeTabId !== this.splitTabId) {
       const prevView = this.views.get(this.activeTabId)
-      if (prevView) {
-        prevView.setVisible(false)
-      }
+      if (prevView) prevView.setVisible(false)
     }
 
     this.activeSpaceId = tab.spaceId
     this.activeTabId = tab.id
+    if (this.splitTabId === tab.id) {
+      this.splitTabId = null
+    }
     tab.lastActive = Date.now()
 
     const view = this.ensureTabView(tab)
     view.setVisible(true)
     this.layoutViews()
     this.syncZOrder()
-    if (!this.commandBarOpen && !this.findInPageOpen) {
+    if (!this.overlayOpen && !this.peekView) {
       view.webContents.focus()
     }
 
     this.persistAndEmit()
   }
 
+  toggleSplitTab (tabId: string): void {
+    if (!this.activeTabId || tabId === this.activeTabId) return
+    if (this.splitTabId === tabId) {
+      const old = this.views.get(tabId)
+      if (old) old.setVisible(false)
+      this.splitTabId = null
+    } else {
+      if (this.splitTabId) {
+        const prevSplit = this.views.get(this.splitTabId)
+        if (prevSplit) prevSplit.setVisible(false)
+      }
+      const tab = this.tabs.find((t) => t.id === tabId)
+      if (!tab) return
+      this.splitTabId = tab.id
+      tab.lastActive = Date.now()
+      const view = this.ensureTabView(tab)
+      view.setVisible(true)
+    }
+    this.layoutViews()
+    this.syncZOrder()
+    this.persistAndEmit()
+  }
+
   closeTab (tabId: string): void {
     const idx = this.tabs.findIndex((t) => t.id === tabId)
     if (idx === -1) return
+    const tab = this.tabs[idx]
+
+    // Arc behavior: Cmd+W on a pinned tab resets to pinnedUrl instead of closing
+    if (tab.pinned && tab.pinnedUrl && tab.url !== tab.pinnedUrl) {
+      tab.url = tab.pinnedUrl
+      const view = this.views.get(tab.id)
+      if (view && !view.webContents.isDestroyed()) {
+        void view.webContents.loadURL(tab.pinnedUrl)
+      }
+      this.persistAndEmit()
+      return
+    }
+
+    if (this.splitTabId === tabId) {
+      this.splitTabId = null
+    }
 
     const [closing] = this.tabs.splice(idx, 1)
     this.destroyTabView(closing.id)
@@ -213,11 +282,12 @@ export class BrowserManager {
         return
       }
     }
+    this.layoutViews()
     this.persistAndEmit()
   }
 
   navigateActive (rawInput: string): void {
-    const url = normalizeInputURL(rawInput)
+    const url = this.normalizeInputURL(rawInput)
     if (!this.activeTabId) {
       this.openTab(url, true)
       return
@@ -242,6 +312,11 @@ export class BrowserManager {
       const prev = this.views.get(this.activeTabId)
       if (prev) prev.setVisible(false)
     }
+    if (this.splitTabId) {
+      const prevSplit = this.views.get(this.splitTabId)
+      if (prevSplit) prevSplit.setVisible(false)
+      this.splitTabId = null
+    }
 
     this.activeSpaceId = spaceId
     this.activeTabId = null
@@ -260,24 +335,87 @@ export class BrowserManager {
     this.persistAndEmit()
   }
 
+  openPeek (rawUrl: string): void {
+    const url = this.normalizeInputURL(rawUrl)
+    this.closePeek()
+
+    const space = this.spaces.find((s) => s.id === this.activeSpaceId) || this.spaces[0]
+    const sess = this.sessionMgr.getSessionForPartition(space.partition)
+    const view = new WebContentsView({
+      webPreferences: {
+        session: sess,
+        contextIsolation: true,
+        nodeIntegration: false,
+        sandbox: false
+      }
+    })
+    this.peekView = view
+    this.peekUrl = url
+    this.win.contentView.addChildView(this.uiView)
+    this.win.contentView.addChildView(view)
+    this.layoutViews()
+    void view.webContents.loadURL(url)
+    this.emitState()
+  }
+
+  closePeek (): void {
+    if (!this.peekView) return
+    try {
+      this.win.contentView.removeChildView(this.peekView)
+      if (!this.peekView.webContents.isDestroyed()) {
+        this.peekView.webContents.close()
+      }
+    } catch {
+      // ignore
+    }
+    this.peekView = null
+    this.peekUrl = null
+    this.syncZOrder()
+    this.emitState()
+  }
+
+  expandPeekToTab (): void {
+    const url = this.peekUrl
+    this.closePeek()
+    if (url) {
+      this.openTab(url, true)
+    }
+  }
+
   sleepTab (tabId: string): void {
-    if (tabId === this.activeTabId) return
+    if (tabId === this.activeTabId || tabId === this.splitTabId) return
     const tab = this.tabs.find((t) => t.id === tabId)
     if (!tab || tab.sleeping) return
     this.destroyTabView(tab.id)
     tab.sleeping = true
     tab.loading = false
     tab.audible = false
+    tab.capturingMedia = false
     this.persistAndEmit()
   }
 
   sleepIdleTabs (forceAllInactive = false): number {
     const now = Date.now()
     const maxIdleMs = this.settings.autoSleepMinutes * 60 * 1000
+    const archiveMs = this.settings.archiveHours * 3600 * 1000
     let slept = 0
 
+    // Auto-archive old non-pinned inactive tabs
+    if (archiveMs > 0) {
+      const before = this.tabs.length
+      this.tabs = this.tabs.filter((t) => {
+        if (t.id === this.activeTabId || t.id === this.splitTabId || t.pinned) return true
+        if (now - t.lastActive >= archiveMs) {
+          this.destroyTabView(t.id)
+          return false
+        }
+        return true
+      })
+      if (this.tabs.length !== before) slept++
+    }
+
     for (const tab of this.tabs) {
-      if (tab.id === this.activeTabId || tab.sleeping) continue
+      if (tab.id === this.activeTabId || tab.id === this.splitTabId || tab.sleeping) continue
       const reason = this.getProtectedReason(tab)
       tab.protectedReason = reason
       if (reason) continue
@@ -287,6 +425,7 @@ export class BrowserManager {
         tab.sleeping = true
         tab.loading = false
         tab.audible = false
+        tab.capturingMedia = false
         slept++
       }
     }
@@ -333,13 +472,14 @@ export class BrowserManager {
 
   private getProtectedReason (tab: TabState): string | undefined {
     if (tab.audible) return 'audio'
+    if (tab.capturingMedia) return 'mic/cam'
     try {
       const host = new URL(tab.url).hostname.toLowerCase()
       if (WHITELISTED_HOST_PATTERNS.some((p) => host === p || host.endsWith('.' + p))) {
         return 'meeting'
       }
     } catch {
-      // ignore invalid URL
+      // ignore
     }
     return undefined
   }
@@ -369,10 +509,8 @@ export class BrowserManager {
     const wc = view.webContents
     wc.setAudioMuted(tab.muted)
 
-    // OAuth popups & target="_blank" handling
     wc.setWindowOpenHandler(({ url, disposition }) => {
       if (!url) return { action: 'deny' }
-      // Allow real OAuth/auth popups as small child windows so postMessage/opener works
       if (disposition === 'new-window' || isLikelyAuthPopup(url)) {
         return {
           action: 'allow',
@@ -387,7 +525,6 @@ export class BrowserManager {
           }
         }
       }
-      // Regular target="_blank" opens as a new tab in Enteng
       this.openTab(url, true)
       return { action: 'deny' }
     })
@@ -401,6 +538,7 @@ export class BrowserManager {
       tab.loading = false
       tab.canGoBack = wc.navigationHistory.canGoBack()
       tab.canGoForward = wc.navigationHistory.canGoForward()
+      this.history.recordVisit(tab.url, tab.title)
       this.persistAndEmit()
     })
 
@@ -409,6 +547,7 @@ export class BrowserManager {
       tab.canGoBack = wc.navigationHistory.canGoBack()
       tab.canGoForward = wc.navigationHistory.canGoForward()
       tab.protectedReason = this.getProtectedReason(tab)
+      this.history.recordVisit(url, tab.title)
       this.persistAndEmit()
     })
 
@@ -422,6 +561,7 @@ export class BrowserManager {
     wc.on('page-title-updated', (_e, title) => {
       if (title) {
         tab.title = title
+        this.history.recordVisit(tab.url, title)
         this.persistAndEmit()
       }
     })
@@ -471,9 +611,94 @@ export class BrowserManager {
 
   private registerIPC (): void {
     ipcMain.handle('browser:getState', () => this.buildSnapshot())
+    ipcMain.handle('history:search', (_e, query: string) => this.history.search(query, 12))
+    ipcMain.handle('import:detect', () => detectImportSources())
+    ipcMain.handle('import:run', async (_e, sourceId: string) => {
+      const res = await runBrowserImport(
+        sourceId,
+        this.activeSpaceId,
+        this.spaces,
+        this.folders,
+        (entries) => this.history.importBulk(entries),
+        (searchUrl) => {
+          this.settings.searchEngineUrl = searchUrl
+        }
+      )
+      for (const sp of this.spaces) {
+        this.sessionMgr.getSessionForPartition(sp.partition)
+      }
+      this.persistAndEmit()
+      return res
+    })
+    ipcMain.handle('vault:importCSV', async () => {
+      const pick = await dialog.showOpenDialog({
+        title: 'Import Passwords CSV (Chrome / Arc / Dia)',
+        filters: [{ name: 'CSV Files', extensions: ['csv'] }],
+        properties: ['openFile']
+      })
+      if (pick.canceled || pick.filePaths.length === 0) return { imported: 0 }
+      const content = fs.readFileSync(pick.filePaths[0], 'utf-8')
+      const imported = this.vault.importCSV(content)
+      this.emitState()
+      return { imported }
+    })
+    ipcMain.handle('vault:getForPage', (e) => {
+      const url = e.sender.getURL()
+      return this.vault.getCredentialsForURL(url)
+    })
+
     ipcMain.on('browser:openTab', (_e, url: string) => this.openTab(url, true))
     ipcMain.on('browser:selectTab', (_e, tabId: string) => this.activateTab(tabId))
+    ipcMain.on('browser:toggleSplit', (_e, tabId: string) => this.toggleSplitTab(tabId))
     ipcMain.on('browser:closeTab', (_e, tabId: string) => this.closeTab(tabId))
+    ipcMain.on('browser:togglePinTab', (_e, tabId: string) => {
+      const tab = this.tabs.find((t) => t.id === tabId)
+      if (!tab) return
+      tab.pinned = !tab.pinned
+      tab.pinnedUrl = tab.pinned ? tab.url : undefined
+      this.persistAndEmit()
+    })
+    ipcMain.on('browser:pinActiveToFavorites', () => {
+      const tab = this.tabs.find((t) => t.id === this.activeTabId)
+      if (!tab || !tab.url) return
+      if (!this.favorites.some((f) => f.url === tab.url)) {
+        const title = tab.title || shortTitleFromURL(tab.url)
+        this.favorites.push({
+          id: `fav-${Date.now()}`,
+          title: title.slice(0, 20),
+          url: tab.url,
+          badge: title.trim().slice(0, 2).toUpperCase() || '★'
+        })
+        this.persistAndEmit()
+      }
+    })
+    ipcMain.on('browser:createSpace', (_e, name: string) => {
+      const clean = name.trim()
+      if (!clean) return
+      const accents = ['#34D399', '#60A5FA', '#F472B6', '#FBBF24', '#A78BFA']
+      const id = `space-${Date.now().toString(36)}`
+      const sp: Space = {
+        id,
+        name: clean,
+        accent: accents[this.spaces.length % accents.length],
+        partition: `persist:${id}`
+      }
+      this.spaces.push(sp)
+      this.sessionMgr.getSessionForPartition(sp.partition)
+      this.switchSpace(id)
+    })
+    ipcMain.on('browser:createFolder', (_e, name: string) => {
+      const clean = name.trim()
+      if (!clean) return
+      this.folders.push({
+        id: `fld-${Date.now()}`,
+        name: clean,
+        spaceId: this.activeSpaceId,
+        expanded: true,
+        items: []
+      })
+      this.persistAndEmit()
+    })
     ipcMain.on('browser:navigate', (_e, input: string) => this.navigateActive(input))
     ipcMain.on('browser:switchSpace', (_e, spaceId: string) => this.switchSpace(spaceId))
     ipcMain.on('browser:toggleSidebar', () => this.toggleSidebar())
@@ -499,7 +724,6 @@ export class BrowserManager {
       this.persistAndEmit()
     })
 
-    // Active tab navigation controls
     ipcMain.on('tab:back', () => {
       const view = this.activeTabId ? this.views.get(this.activeTabId) : undefined
       if (view && view.webContents.navigationHistory.canGoBack()) {
@@ -518,8 +742,9 @@ export class BrowserManager {
       if (view.webContents.isLoading()) view.webContents.stop()
       else view.webContents.reload()
     })
-    ipcMain.on('tab:toggleMute', () => {
-      const tab = this.tabs.find((t) => t.id === this.activeTabId)
+    ipcMain.on('tab:toggleMute', (_e, tabId?: string) => {
+      const targetId = tabId || this.activeTabId
+      const tab = this.tabs.find((t) => t.id === targetId)
       if (!tab) return
       tab.muted = !tab.muted
       const view = this.views.get(tab.id)
@@ -547,14 +772,28 @@ export class BrowserManager {
       const view = this.activeTabId ? this.views.get(this.activeTabId) : undefined
       if (view) view.webContents.stopFindInPage('clearSelection')
     })
-    ipcMain.on('ui:overlayState', (_e, commandBar: boolean, findBar: boolean) => {
-      this.setOverlayState(commandBar, findBar)
-    })
+    ipcMain.on('tab:peek', (_e, url: string) => this.openPeek(url))
+    ipcMain.on('peek:close', () => this.closePeek())
+    ipcMain.on('peek:expand', () => this.expandPeekToTab())
+    ipcMain.on('ui:overlayOpen', (_e, open: boolean) => this.setOverlayOpen(open))
     ipcMain.on('tab:scrollY', (e, y: number) => {
       for (const [id, view] of this.views.entries()) {
         if (view.webContents.id === e.sender.id) {
           const tab = this.tabs.find((t) => t.id === id)
           if (tab) tab.scrollY = y
+          break
+        }
+      }
+    })
+    ipcMain.on('tab:mediaCapture', (e, capturing: boolean) => {
+      for (const [id, view] of this.views.entries()) {
+        if (view.webContents.id === e.sender.id) {
+          const tab = this.tabs.find((t) => t.id === id)
+          if (tab) {
+            tab.capturingMedia = capturing
+            tab.protectedReason = this.getProtectedReason(tab)
+            this.emitState()
+          }
           break
         }
       }
@@ -585,6 +824,14 @@ export class BrowserManager {
     }
   }
 
+  private findMiniPlayerTab (): TabState | null {
+    return (
+      this.tabs.find(
+        (t) => !t.sleeping && (t.audible || t.protectedReason === 'meeting' || t.protectedReason === 'mic/cam')
+      ) || null
+    )
+  }
+
   private snapshotForPersist (): PersistedData {
     return {
       spaces: this.spaces,
@@ -600,8 +847,13 @@ export class BrowserManager {
   private buildSnapshot (): AppStateSnapshot {
     return {
       ...this.snapshotForPersist(),
+      splitTabId: this.splitTabId,
+      peekUrl: this.peekUrl,
+      miniPlayerTab: this.findMiniPlayerTab(),
       memory: this.lastMemory,
-      downloads: Array.from(this.downloads.values())
+      downloads: Array.from(this.downloads.values()),
+      historyCount: this.history.count(),
+      vaultCount: this.vault.count()
     }
   }
 
@@ -616,16 +868,17 @@ export class BrowserManager {
       this.uiView.webContents.send('browser:state', this.buildSnapshot())
     }
   }
-}
 
-function normalizeInputURL (raw: string): string {
-  const s = raw.trim()
-  if (!s) return 'https://www.google.com'
-  if (/^(https?|file):\/\//i.test(s)) return s
-  if (!s.includes(' ') && (s.includes('.') || s.startsWith('localhost'))) {
-    return `https://${s}`
+  private normalizeInputURL (raw: string): string {
+    const s = raw.trim()
+    if (!s) return 'https://www.google.com'
+    if (/^(https?|file):\/\//i.test(s)) return s
+    if (!s.includes(' ') && (s.includes('.') || s.startsWith('localhost'))) {
+      return `https://${s}`
+    }
+    const base = this.settings.searchEngineUrl || 'https://www.google.com/search?q='
+    return `${base}${encodeURIComponent(s)}`
   }
-  return `https://www.google.com/search?q=${encodeURIComponent(s)}`
 }
 
 function shortTitleFromURL (raw: string): string {

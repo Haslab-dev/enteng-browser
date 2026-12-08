@@ -17,11 +17,24 @@
             <span class="dot" id="space-dot"></span>
             <span id="space-name">Work</span>
           </div>
-          <button id="btn-sleep-all" class="pill-btn" title="Sleep all idle tabs (Cmd+Shift+S)">Sleep</button>
+          <div class="sb-top-actions">
+            <button id="btn-import" class="pill-btn" title="Import from Arc / Dia / Chrome">Import</button>
+            <button id="btn-sleep-all" class="pill-btn" title="Sleep all idle tabs (Cmd+Shift+S)">Sleep</button>
+          </div>
         </div>
 
         <div class="sb-scroll">
           <div id="favorites-grid" class="favorites-grid"></div>
+
+          <div class="section-hdr">
+            <span>Folders</span>
+            <button id="btn-add-folder" class="mini-plus" title="New Folder">+</button>
+          </div>
+          <div id="inline-create-box" class="inline-create hidden">
+            <input id="inline-create-input" type="text" placeholder="Name..." />
+            <button id="inline-create-ok" class="pill-btn">Add</button>
+          </div>
+
           <div id="folders-list" class="folders-list"></div>
           <div class="divider"></div>
           <div id="tabs-list" class="tabs-list"></div>
@@ -32,8 +45,18 @@
           </button>
         </div>
 
+        <!-- Sidebar Mini-Player (Meet / Teams / Audio) -->
+        <div id="mini-player" class="mini-player hidden">
+          <button id="mini-player-jump" class="mini-player-jump">
+            <span class="dot" style="background: #34d399"></span>
+            <span id="mini-player-title" class="tab-title">Active Call</span>
+          </button>
+          <button id="mini-player-mute" class="tab-mini-btn" title="Mute / Unmute">🔊</button>
+        </div>
+
         <div class="sb-bottom">
           <div id="space-switcher" class="space-switcher"></div>
+          <button id="btn-add-space" class="mini-plus" title="New Space">+</button>
           <div class="sb-controls">
             <button id="btn-adblock" class="mini-chip" title="Toggle Adblocker">Shield:ON</button>
             <button id="btn-autosleep" class="mini-chip" title="Cycle Auto-Sleep timer">3m</button>
@@ -62,7 +85,8 @@
           </form>
 
           <div class="tb-group">
-            <button id="btn-bookmark" class="icon-btn" title="Bookmark current tab">☆</button>
+            <button id="btn-pin-fav" class="icon-btn" title="Pin to Favorites">★</button>
+            <button id="btn-bookmark" class="icon-btn" title="Bookmark to Folder">☆</button>
             <button id="btn-mute" class="icon-btn" title="Mute / Unmute tab">🔊</button>
             <button id="btn-devtools" class="icon-btn" title="DevTools (Alt+Cmd+I)">⚙</button>
           </div>
@@ -75,7 +99,7 @@
             <span><kbd>⌘T</kbd> Command Bar</span>
             <span><kbd>⌘S</kbd> Sidebar</span>
             <span><kbd>⌘⇧C</kbd> Copy URL</span>
-            <span><kbd>⌘⇧S</kbd> Sleep Idle</span>
+            <span><kbd>Shift+Click</kbd> Peek</span>
           </div>
         </section>
       </main>
@@ -87,11 +111,41 @@
         <input
           id="cmd-input"
           type="text"
-          placeholder="Type URL, search Google, or jump to tab..."
+          placeholder="Type URL, search Google, history, or jump to tab..."
           autocomplete="off"
           spellcheck="false"
         />
         <div id="cmd-results" class="cmd-results"></div>
+      </div>
+    </div>
+
+    <!-- Migration & Password Vault Modal -->
+    <div id="import-overlay" class="overlay hidden">
+      <div class="import-modal">
+        <div class="import-hdr">
+          <h3>Arc / Dia / Chrome Migration & Vault</h3>
+          <button id="import-close" class="icon-btn">×</button>
+        </div>
+        <div id="import-sources" class="import-body"></div>
+        <div class="import-vault-box">
+          <div>
+            <strong>Password Vault (macOS Keychain)</strong>
+            <div id="vault-stats" class="cmd-item-sub">0 saved credentials</div>
+          </div>
+          <button id="btn-import-csv" class="pill-btn">Import CSV...</button>
+        </div>
+        <div id="import-status" class="import-status"></div>
+      </div>
+    </div>
+
+    <!-- Peek Backdrop & Header (Shift+Click) -->
+    <div id="peek-overlay" class="peek-overlay hidden">
+      <div class="peek-bar">
+        <span id="peek-url" class="cmd-item-sub"></span>
+        <div class="tb-group">
+          <button id="peek-expand" class="pill-btn">Open as Tab ↗</button>
+          <button id="peek-close" class="pill-btn">Close</button>
+        </div>
       </div>
     </div>
 
@@ -103,7 +157,6 @@
       <button id="find-close" class="icon-btn">×</button>
     </div>
 
-    <!-- Downloads & Toast -->
     <div id="toast" class="toast hidden"></div>
     <div id="downloads-bar" class="downloads-bar hidden"></div>
 
