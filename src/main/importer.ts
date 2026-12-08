@@ -67,6 +67,7 @@ export async function runBrowserImport (
   sourceId: string,
   targetSpaceId: string,
   existingSpaces: Space[],
+  existingFavorites: ShortcutItem[],
   existingFolders: BookmarkFolder[],
   onHistory: (entries: HistoryEntry[]) => number,
   onSearchEngine: (templateUrl: string) => void
@@ -84,17 +85,19 @@ export async function runBrowserImport (
     searchEngineUpdated: false
   }
 
-  // 1. Arc StorableSidebar.json (Spaces + Folders + Pinned items)
+  // 1. Arc StorableSidebar.json (Spaces + Top Apps Favorites + Grouped Folders)
+  let importedArcSidebar = false
   if (candidate.sidebarPath && fs.existsSync(candidate.sidebarPath)) {
-    const imported = parseArcSidebar(candidate.sidebarPath, existingSpaces, existingFolders)
+    const imported = parseArcSidebar(candidate.sidebarPath, existingSpaces, existingFavorites, existingFolders)
     result.spacesImported += imported.spacesImported
     result.foldersImported += imported.foldersImported
     result.bookmarksImported += imported.bookmarksImported
+    importedArcSidebar = true
   }
 
-  // 2. Chromium Bookmarks JSON
+  // 2. Chromium Bookmarks JSON (for Dia / Chrome, or Arc if no StorableSidebar)
   const bookmarksPath = path.join(candidate.profileDir, 'Bookmarks')
-  if (fs.existsSync(bookmarksPath)) {
+  if (!importedArcSidebar && fs.existsSync(bookmarksPath)) {
     const imported = parseChromiumBookmarks(bookmarksPath, targetSpaceId, existingFolders)
     result.foldersImported += imported.foldersImported
     result.bookmarksImported += imported.bookmarksImported
@@ -120,9 +123,23 @@ export async function runBrowserImport (
   return result
 }
 
+interface ArcItem {
+  id: string
+  parentID?: string | null
+  title?: string | null
+  childrenIds?: string[]
+  data?: {
+    tab?: {
+      savedURL?: string
+      savedTitle?: string
+    }
+  }
+}
+
 function parseArcSidebar (
   filePath: string,
   existingSpaces: Space[],
+  existingFavorites: ShortcutItem[],
   existingFolders: BookmarkFolder[]
 ): { spacesImported: number; foldersImported: number; bookmarksImported: number } {
   let spacesImported = 0
@@ -130,85 +147,211 @@ function parseArcSidebar (
   let bookmarksImported = 0
 
   try {
-    const raw = JSON.parse(fs.readFileSync(filePath, 'utf-8')) as Record<string, unknown>
-    const sidebar = raw?.sidebar as Record<string, unknown> | undefined
-    const containers = (sidebar?.containers as Array<Record<string, unknown>>) || []
+    const raw = JSON.parse(fs.readFileSync(filePath, 'utf-8')) as {
+      sidebar?: { containers?: Array<Record<string, unknown>> }
+    }
+    const containers = raw?.sidebar?.containers || []
 
-    const itemMap = new Map<string, Record<string, unknown>>()
-    const spaceList: Array<{ id: string; title: string }> = []
+    const itemMap = new Map<string, ArcItem>()
+    const topAppsContainerIds = new Set<string>()
+    const arcSpaces: Array<{ id: string; title: string; pinnedContainerId: string }> = []
 
     for (const container of containers) {
       const items = (container?.items as unknown[]) || []
-      for (let i = 0; i < items.length; i++) {
-        const entry = items[i]
-        if (entry && typeof entry === 'object') {
-          const obj = entry as Record<string, unknown>
-          if (typeof obj.id === 'string') {
-            itemMap.set(obj.id, obj)
+      for (const entry of items) {
+        if (entry && typeof entry === 'object' && 'id' in entry) {
+          const it = entry as ArcItem
+          if (typeof it.id === 'string') {
+            itemMap.set(it.id, it)
           }
         }
       }
+
+      const topIds = (container?.topAppsContainerIDs as unknown[]) || []
+      for (const tid of topIds) {
+        if (typeof tid === 'string') {
+          topAppsContainerIds.add(tid)
+        }
+      }
+
       const spaces = (container?.spaces as unknown[]) || []
       for (const sp of spaces) {
-        if (sp && typeof sp === 'object') {
-          const sobj = sp as Record<string, unknown>
+        if (sp && typeof sp === 'object' && 'title' in sp) {
+          const sobj = sp as { id?: string; title?: string; containerIDs?: string[] }
           if (typeof sobj.id === 'string' && typeof sobj.title === 'string' && sobj.title.trim()) {
-            spaceList.push({ id: sobj.id, title: sobj.title.trim() })
+            const cids = Array.isArray(sobj.containerIDs) ? sobj.containerIDs : []
+            const pinnedIdx = cids.indexOf('pinned')
+            const pinnedContainerId = pinnedIdx !== -1 && typeof cids[pinnedIdx + 1] === 'string' ? cids[pinnedIdx + 1] : ''
+            if (pinnedContainerId) {
+              arcSpaces.push({ id: sobj.id, title: sobj.title.trim(), pinnedContainerId })
+            }
           }
         }
       }
     }
 
-    const accents = ['#34D399', '#60A5FA', '#F472B6', '#FBBF24', '#A78BFA']
-    for (const sp of spaceList) {
-      if (!existingSpaces.some((s) => s.name.toLowerCase() === sp.title.toLowerCase())) {
-        const slug = sp.title.toLowerCase().replace(/[^a-z0-9]+/g, '-')
-        existingSpaces.push({
-          id: `imp-${slug}-${Date.now().toString(36).slice(-4)}`,
-          name: sp.title,
-          accent: accents[existingSpaces.length % accents.length],
-          partition: `persist:space-${slug}`
-        })
-        spacesImported++
+    // Remove legacy flat "Arc Pinned" folder if present from earlier import
+    for (let i = existingFolders.length - 1; i >= 0; i--) {
+      if (existingFolders[i].name === 'Arc Pinned') {
+        existingFolders.splice(i, 1)
       }
     }
 
-    // Extract pinned bookmarks from Arc items into a dedicated imported folder
-    const importedItems: ShortcutItem[] = []
-    for (const obj of itemMap.values()) {
-      const data = obj.data as Record<string, unknown> | undefined
-      const tab = data?.tab as Record<string, unknown> | undefined
-      const savedUrl = (tab?.savedURL as string) || (obj.savedURL as string)
-      const savedTitle = (tab?.savedTitle as string) || (obj.title as string) || savedUrl
-      if (savedUrl && (savedUrl.startsWith('http://') || savedUrl.startsWith('https://'))) {
-        if (!importedItems.some((x) => x.url === savedUrl)) {
-          importedItems.push({
-            id: `arc-${Date.now()}-${importedItems.length}`,
-            title: String(savedTitle).slice(0, 60),
-            url: savedUrl,
-            badge: String(savedTitle).trim().slice(0, 2).toUpperCase() || 'BK'
-          })
+    // 1. Import Top Apps -> Favorites Grid (Pin Menu)
+    const topApps: ShortcutItem[] = []
+    for (const it of itemMap.values()) {
+      if (!it.parentID || !topAppsContainerIds.has(it.parentID)) continue
+      const savedUrl = it.data?.tab?.savedURL
+      if (!savedUrl || !/^https?:\/\//i.test(savedUrl)) continue
+      const title = (it.title || it.data?.tab?.savedTitle || shortHost(savedUrl)).trim()
+      if (!topApps.some((x) => x.url === savedUrl)) {
+        topApps.push({
+          id: `fav-arc-${it.id.slice(0, 8)}`,
+          title: title.slice(0, 32),
+          url: savedUrl,
+          badge: title.slice(0, 2).toUpperCase() || '★'
+        })
+      }
+    }
+    if (topApps.length > 0) {
+      // Replace defaults with Arc's top pinned favorites (or merge cleanly)
+      existingFavorites.splice(0, existingFavorites.length, ...topApps)
+      bookmarksImported += topApps.length
+    }
+
+    // Helper: recursively collect all bookmarks inside a folder item
+    const collectFolderItems = (folderId: string, out: ShortcutItem[], visited = new Set<string>()) => {
+      if (visited.has(folderId)) return
+      visited.add(folderId)
+      const folderNode = itemMap.get(folderId)
+      const childIds = folderNode?.childrenIds || []
+
+      // Collect by explicit childrenIds order first, then fallback to parentID scan
+      const orderedChildren: ArcItem[] = []
+      for (const cid of childIds) {
+        const child = itemMap.get(cid)
+        if (child) orderedChildren.push(child)
+      }
+      for (const candidate of itemMap.values()) {
+        if (candidate.parentID === folderId && !orderedChildren.some((c) => c.id === candidate.id)) {
+          orderedChildren.push(candidate)
+        }
+      }
+
+      for (const child of orderedChildren) {
+        const savedUrl = child.data?.tab?.savedURL
+        if (savedUrl && /^https?:\/\//i.test(savedUrl)) {
+          const title = (child.title || child.data?.tab?.savedTitle || shortHost(savedUrl)).trim()
+          if (!out.some((x) => x.url === savedUrl)) {
+            out.push({
+              id: `arc-${child.id.slice(0, 8)}`,
+              title: title.slice(0, 60),
+              url: savedUrl,
+              badge: title.slice(0, 2).toUpperCase() || 'BM'
+            })
+          }
+        } else if (child.childrenIds && child.childrenIds.length > 0) {
+          collectFolderItems(child.id, out, visited)
         }
       }
     }
 
-    if (importedItems.length > 0) {
-      const targetSpaceId = existingSpaces[0]?.id || 'work'
-      existingFolders.push({
-        id: `fld-arc-${Date.now()}`,
-        name: 'Arc Pinned',
-        spaceId: targetSpaceId,
-        expanded: true,
-        items: importedItems.slice(0, 100)
-      })
-      foldersImported++
-      bookmarksImported += Math.min(importedItems.length, 100)
+    // 2. Map each Arc Space and its Folders
+    const accents = ['#34D399', '#60A5FA', '#F472B6', '#FBBF24', '#A78BFA']
+    for (const asp of arcSpaces) {
+      let targetSpace = existingSpaces.find((s) => s.name.toLowerCase() === asp.title.toLowerCase())
+      if (!targetSpace) {
+        const slug = asp.title.toLowerCase().replace(/[^a-z0-9]+/g, '-')
+        targetSpace = {
+          id: `space-${slug}`,
+          name: asp.title,
+          accent: accents[existingSpaces.length % accents.length],
+          partition: `persist:space-${slug}`
+        }
+        existingSpaces.push(targetSpace)
+        spacesImported++
+      }
+
+      // Direct children of this Space's pinned container
+      const loosePinned: ShortcutItem[] = []
+      for (const it of itemMap.values()) {
+        if (it.parentID !== asp.pinnedContainerId) continue
+        const savedUrl = it.data?.tab?.savedURL
+        if (savedUrl && /^https?:\/\//i.test(savedUrl)) {
+          const title = (it.title || it.data?.tab?.savedTitle || shortHost(savedUrl)).trim()
+          loosePinned.push({
+            id: `arc-${it.id.slice(0, 8)}`,
+            title: title.slice(0, 60),
+            url: savedUrl,
+            badge: title.slice(0, 2).toUpperCase() || 'BM'
+          })
+        } else {
+          const folderName = (it.title || 'Folder').trim()
+          const items: ShortcutItem[] = []
+          collectFolderItems(it.id, items)
+          if (items.length > 0) {
+            const existing = existingFolders.find(
+              (f) => f.spaceId === targetSpace!.id && f.name.toLowerCase() === folderName.toLowerCase()
+            )
+            if (existing) {
+              for (const bm of items) {
+                if (!existing.items.some((x) => x.url === bm.url)) {
+                  existing.items.push(bm)
+                  bookmarksImported++
+                }
+              }
+            } else {
+              existingFolders.push({
+                id: `fld-arc-${it.id.slice(0, 8)}`,
+                name: folderName,
+                spaceId: targetSpace.id,
+                expanded: false,
+                items
+              })
+              foldersImported++
+              bookmarksImported += items.length
+            }
+          }
+        }
+      }
+
+      if (loosePinned.length > 0) {
+        const existingPinned = existingFolders.find(
+          (f) => f.spaceId === targetSpace!.id && f.name === 'Pinned'
+        )
+        if (existingPinned) {
+          for (const bm of loosePinned) {
+            if (!existingPinned.items.some((x) => x.url === bm.url)) {
+              existingPinned.items.push(bm)
+              bookmarksImported++
+            }
+          }
+        } else {
+          existingFolders.push({
+            id: `fld-arc-pin-${targetSpace.id}`,
+            name: 'Pinned',
+            spaceId: targetSpace.id,
+            expanded: true,
+            items: loosePinned
+          })
+          foldersImported++
+          bookmarksImported += loosePinned.length
+        }
+      }
     }
   } catch (err) {
     console.warn('[importer] Arc sidebar parse error:', err)
   }
 
   return { spacesImported, foldersImported, bookmarksImported }
+}
+
+function shortHost (rawUrl: string): string {
+  try {
+    return new URL(rawUrl).hostname.replace(/^www\./, '') || rawUrl
+  } catch {
+    return rawUrl
+  }
 }
 
 function parseChromiumBookmarks (
@@ -302,7 +445,6 @@ async function readChromiumHistory (historyPath: string): Promise<HistoryEntry[]
       url: r.url,
       title: r.title || r.url,
       visitCount: Number(r.visit_count) || 1,
-      // Convert WebKit microseconds since 1601 to JS epoch ms
       lastVisited: Math.max(0, Math.round(Number(r.last_visit_time) / 1000 - 11644473600000))
     }))
   } catch (err) {

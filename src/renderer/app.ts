@@ -365,9 +365,9 @@ function render (s: AppStateSnapshot): void {
     favoritesGridEl.appendChild(tile)
   }
 
-  // Bookmark Folders
+  // Bookmark Folders (scoped strictly to the active Space)
   foldersListEl.innerHTML = ''
-  const spaceFolders = s.folders.filter((f) => f.spaceId === s.activeSpaceId || f.spaceId === 'work')
+  const spaceFolders = s.folders.filter((f) => f.spaceId === s.activeSpaceId)
   for (const fld of spaceFolders) {
     const container = document.createElement('div')
     if (fld.expanded) container.className = 'folder-group'

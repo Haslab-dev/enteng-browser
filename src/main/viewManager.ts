@@ -672,6 +672,7 @@ export class BrowserManager {
         sourceId,
         this.activeSpaceId,
         this.spaces,
+        this.favorites,
         this.folders,
         (entries) => this.history.importBulk(entries),
         (searchUrl) => {
