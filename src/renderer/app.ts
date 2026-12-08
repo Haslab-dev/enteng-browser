@@ -1,4 +1,4 @@
-import { AppStateSnapshot, HistoryEntry, ImportSourceInfo } from '../shared/types'
+import { AppStateSnapshot, HistoryEntry, ImportSourceInfo, VaultDetail, VaultListItem } from '../shared/types'
 import { tablerIcon } from './icons'
 
 declare global {
@@ -14,6 +14,16 @@ declare global {
         historyImported: number
       }>
       importVaultCSV: () => Promise<{ imported: number }>
+      listVault: (query: string) => Promise<VaultListItem[]>
+      getVaultDetail: (id: string) => Promise<VaultDetail | null>
+      saveVaultItem: (payload: {
+        id: string | null
+        origin: string
+        username: string
+        password: string
+        note?: string
+      }) => Promise<VaultListItem | null>
+      deleteVaultItem: (id: string) => Promise<boolean>
       openTab: (url: string) => void
       openShortcut: (sourceId: string, url: string, title: string) => void
       unloadShortcut: (tabId: string) => void
@@ -110,6 +120,18 @@ const importSourcesEl = $<HTMLElement>('import-sources')
 const importStatusEl = $<HTMLElement>('import-status')
 const vaultStatsEl = $<HTMLElement>('vault-stats')
 const vaultStatusEl = $<HTMLElement>('vault-status')
+const vaultSearchEl = $<HTMLInputElement>('vault-search')
+const vaultListEl = $<HTMLElement>('vault-list')
+const vaultListViewEl = $<HTMLElement>('vault-list-view')
+const vaultDetailViewEl = $<HTMLElement>('vault-detail-view')
+const vaultDetailTitleEl = $<HTMLElement>('vault-detail-title')
+const vdOriginEl = $<HTMLInputElement>('vd-origin')
+const vdUsernameEl = $<HTMLInputElement>('vd-username')
+const vdPasswordEl = $<HTMLInputElement>('vd-password')
+const vdNoteEl = $<HTMLInputElement>('vd-note')
+const vdDeleteBtn = $<HTMLButtonElement>('vd-delete')
+const vdTogglePassBtn = $<HTMLButtonElement>('vd-toggle-pass')
+let activeVaultEditId: string | null = null
 
 const peekOverlayEl = $<HTMLElement>('peek-overlay')
 const peekUrlEl = $<HTMLElement>('peek-url')
@@ -211,6 +233,64 @@ function switchSettingsTab (tab: 'general' | 'migration' | 'vault' | 'shortcuts'
   document.querySelectorAll('.stab-content').forEach((el) => {
     el.classList.toggle('hidden', el.id !== `stab-${tab}`)
   })
+  if (tab === 'vault') {
+    void showVaultList()
+  }
+}
+
+async function showVaultList (): Promise<void> {
+  vaultDetailViewEl.classList.add('hidden')
+  vaultListViewEl.classList.remove('hidden')
+  const items = await window.enteng.listVault(vaultSearchEl.value.trim())
+  vaultListEl.innerHTML = ''
+  if (items.length === 0) {
+    vaultListEl.innerHTML = '<div class="srow"><span class="sdesc">No saved passwords yet. Click Add or Import CSV.</span></div>'
+    return
+  }
+  for (const item of items) {
+    const row = document.createElement('button')
+    row.className = 'vault-row'
+    const iconUrl = faviconForURL(item.origin)
+    row.innerHTML = `
+      ${iconUrl ? `<img class="tab-favicon" src="${iconUrl}" alt="" />` : tablerIcon('key', 15)}
+      <div style="flex:1;min-width:0">
+        <div class="tab-title">${escapeHTML(item.origin.replace(/^https?:\/\//, ''))}</div>
+        <div class="sdesc">${escapeHTML(item.username || '(no username)')}</div>
+      </div>
+      ${tablerIcon('chevron-right', 14)}
+    `
+    row.onclick = () => void openVaultDetail(item.id)
+    vaultListEl.appendChild(row)
+  }
+}
+
+async function openVaultDetail (id: string | null): Promise<void> {
+  vaultStatusEl.textContent = ''
+  vdPasswordEl.type = 'password'
+  vdTogglePassBtn.innerHTML = tablerIcon('eye', 15)
+
+  if (!id) {
+    activeVaultEditId = null
+    vaultDetailTitleEl.textContent = 'Add Password'
+    vdOriginEl.value = ''
+    vdUsernameEl.value = ''
+    vdPasswordEl.value = ''
+    vdNoteEl.value = ''
+    vdDeleteBtn.classList.add('hidden')
+  } else {
+    const detail = await window.enteng.getVaultDetail(id)
+    if (!detail) return
+    activeVaultEditId = detail.id
+    vaultDetailTitleEl.textContent = detail.origin.replace(/^https?:\/\//, '')
+    vdOriginEl.value = detail.origin
+    vdUsernameEl.value = detail.username
+    vdPasswordEl.value = detail.password
+    vdNoteEl.value = detail.note || ''
+    vdDeleteBtn.classList.remove('hidden')
+  }
+
+  vaultListViewEl.classList.add('hidden')
+  vaultDetailViewEl.classList.remove('hidden')
 }
 
 async function loadImportSources (): Promise<void> {
@@ -819,7 +899,46 @@ $('btn-import-csv').onclick = async () => {
   const res = await window.enteng.importVaultCSV()
   if (res.imported > 0) {
     vaultStatusEl.textContent = `Imported ${res.imported} credential(s) into Keychain Vault.`
+    void showVaultList()
   }
+}
+vaultSearchEl.oninput = () => void showVaultList()
+$('btn-vault-add').onclick = () => void openVaultDetail(null)
+$('vault-back').onclick = () => void showVaultList()
+vdTogglePassBtn.onclick = () => {
+  const show = vdPasswordEl.type === 'password'
+  vdPasswordEl.type = show ? 'text' : 'password'
+  vdTogglePassBtn.innerHTML = tablerIcon(show ? 'eye-off' : 'eye', 15)
+}
+$('vd-copy-user').onclick = () => {
+  if (vdUsernameEl.value) {
+    void navigator.clipboard.writeText(vdUsernameEl.value)
+    showToast('Username copied')
+  }
+}
+$('vd-copy-pass').onclick = () => {
+  if (vdPasswordEl.value) {
+    void navigator.clipboard.writeText(vdPasswordEl.value)
+    showToast('Password copied')
+  }
+}
+$('vd-save').onclick = async () => {
+  if (!vdOriginEl.value.trim() || !vdPasswordEl.value) return
+  await window.enteng.saveVaultItem({
+    id: activeVaultEditId,
+    origin: vdOriginEl.value.trim(),
+    username: vdUsernameEl.value.trim(),
+    password: vdPasswordEl.value,
+    note: vdNoteEl.value.trim()
+  })
+  vaultStatusEl.textContent = 'Password saved to Keychain Vault.'
+  void showVaultList()
+}
+vdDeleteBtn.onclick = async () => {
+  if (!activeVaultEditId) return
+  await window.enteng.deleteVaultItem(activeVaultEditId)
+  vaultStatusEl.textContent = 'Password deleted.'
+  void showVaultList()
 }
 $('btn-new-tab').onclick = () => openCommandBar()
 

@@ -760,6 +760,109 @@ kbd {
   min-height: 16px;
 }
 
+.vault-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.vault-toolbar input {
+  flex: 1;
+  height: 28px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  padding: 0 10px;
+  font-size: 12px;
+  outline: none;
+  user-select: text;
+}
+
+.vault-list {
+  max-height: 290px;
+  overflow-y: auto;
+}
+
+.vault-row {
+  width: 100%;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  padding: 9px 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+}
+
+.vault-row:last-child {
+  border-bottom: none;
+}
+
+.vault-row:hover {
+  background: var(--surface);
+}
+
+.vault-detail-hdr {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.vault-form {
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.vfield {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.vfield input {
+  width: 100%;
+  height: 28px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  padding: 0 9px;
+  font-size: 12px;
+  outline: none;
+  user-select: text;
+}
+
+.vinput-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.vault-detail-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.pill-btn.primary {
+  background: #0a84ff;
+  color: #fff;
+}
+
+.pill-btn.danger {
+  background: rgba(248, 113, 113, 0.16);
+  color: #f87171;
+}
+
 .peek-overlay {
   position: fixed;
   inset: 0;

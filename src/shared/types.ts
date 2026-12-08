@@ -99,6 +99,17 @@ export interface CredentialPromptItem {
   password: string
 }
 
+export interface VaultListItem {
+  id: string
+  origin: string
+  username: string
+  note?: string
+}
+
+export interface VaultDetail extends VaultListItem {
+  password: string
+}
+
 export interface PendingCredentialPrompt {
   origin: string
   host: string

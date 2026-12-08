@@ -2,13 +2,14 @@ import { app, safeStorage } from 'electron'
 import * as fs from 'fs'
 import * as path from 'path'
 import { URL } from 'url'
-import { CredentialPromptItem } from '../shared/types'
+import { CredentialPromptItem, VaultDetail, VaultListItem } from '../shared/types'
 
 interface StoredCredential {
   id: string
   origin: string
   username: string
   encryptedPassword: string
+  note?: string
 }
 
 export class PasswordVault {
@@ -44,8 +45,87 @@ export class PasswordVault {
     }
   }
 
+  private encrypt (plain: string): string {
+    return safeStorage.isEncryptionAvailable()
+      ? safeStorage.encryptString(plain).toString('base64')
+      : Buffer.from(plain, 'utf-8').toString('base64')
+  }
+
+  private decrypt (encoded: string): string {
+    const buf = Buffer.from(encoded, 'base64')
+    return safeStorage.isEncryptionAvailable() ? safeStorage.decryptString(buf) : buf.toString('utf-8')
+  }
+
   count (): number {
     return this.items.length
+  }
+
+  listAll (query = ''): VaultListItem[] {
+    const q = query.trim().toLowerCase()
+    const filtered = q
+      ? this.items.filter((i) => i.origin.toLowerCase().includes(q) || i.username.toLowerCase().includes(q))
+      : this.items
+    return [...filtered]
+      .sort((a, b) => a.origin.localeCompare(b.origin))
+      .map((i) => ({
+        id: i.id,
+        origin: i.origin,
+        username: i.username,
+        note: i.note
+      }))
+  }
+
+  getDetail (id: string): VaultDetail | null {
+    const found = this.items.find((i) => i.id === id)
+    if (!found) return null
+    try {
+      return {
+        id: found.id,
+        origin: found.origin,
+        username: found.username,
+        password: this.decrypt(found.encryptedPassword),
+        note: found.note
+      }
+    } catch {
+      return null
+    }
+  }
+
+  upsertCredential (id: string | null, rawUrl: string, username: string, password: string, note?: string): VaultListItem | null {
+    const origin = normalizeOrigin(rawUrl)
+    if (!origin || !password) return null
+    const encryptedPassword = this.encrypt(password)
+
+    if (id) {
+      const existing = this.items.find((i) => i.id === id)
+      if (existing) {
+        existing.origin = origin
+        existing.username = username.trim()
+        existing.encryptedPassword = encryptedPassword
+        existing.note = note?.trim() || undefined
+        this.save()
+        return { id: existing.id, origin: existing.origin, username: existing.username, note: existing.note }
+      }
+    }
+
+    const newItem: StoredCredential = {
+      id: `cred-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      origin,
+      username: username.trim(),
+      encryptedPassword,
+      note: note?.trim() || undefined
+    }
+    this.items.push(newItem)
+    this.save()
+    return { id: newItem.id, origin: newItem.origin, username: newItem.username, note: newItem.note }
+  }
+
+  deleteCredential (id: string): boolean {
+    const idx = this.items.findIndex((i) => i.id === id)
+    if (idx === -1) return false
+    this.items.splice(idx, 1)
+    this.save()
+    return true
   }
 
   hasExactCredential (rawUrl: string, username: string, password: string): boolean {
@@ -56,10 +136,7 @@ export class PasswordVault {
   saveCredential (rawUrl: string, username: string, password: string): boolean {
     const origin = normalizeOrigin(rawUrl)
     if (!origin || !password) return false
-    const canEncrypt = safeStorage.isEncryptionAvailable()
-    const encryptedPassword = canEncrypt
-      ? safeStorage.encryptString(password).toString('base64')
-      : Buffer.from(password, 'utf-8').toString('base64')
+    const encryptedPassword = this.encrypt(password)
 
     const existing = this.items.find((x) => x.origin === origin && x.username === username)
     if (existing) {
@@ -88,7 +165,6 @@ export class PasswordVault {
       return 0
     }
 
-    const canEncrypt = safeStorage.isEncryptionAvailable()
     let imported = 0
 
     for (let i = 1; i < rows.length; i++) {
@@ -101,10 +177,7 @@ export class PasswordVault {
       const origin = normalizeOrigin(rawUrl)
       if (!origin) continue
 
-      const encryptedPassword = canEncrypt
-        ? safeStorage.encryptString(password).toString('base64')
-        : Buffer.from(password, 'utf-8').toString('base64')
-
+      const encryptedPassword = this.encrypt(password)
       const existing = this.items.find((x) => x.origin === origin && x.username === username)
       if (existing) {
         existing.encryptedPassword = encryptedPassword
@@ -129,17 +202,13 @@ export class PasswordVault {
     const origin = normalizeOrigin(pageUrl)
     if (!origin) return []
 
-    const canDecrypt = safeStorage.isEncryptionAvailable()
     const out: CredentialPromptItem[] = []
-
     for (const item of this.items) {
       if (item.origin !== origin) continue
       try {
-        const buf = Buffer.from(item.encryptedPassword, 'base64')
-        const password = canDecrypt ? safeStorage.decryptString(buf) : buf.toString('utf-8')
-        out.push({ id: item.id, username: item.username, password })
+        out.push({ id: item.id, username: item.username, password: this.decrypt(item.encryptedPassword) })
       } catch {
-        // skip corrupted or key-mismatched entry
+        // skip
       }
     }
     return out

@@ -173,19 +173,48 @@
           </div>
 
           <div id="stab-vault" class="stab-content hidden">
-            <div class="scard">
-              <div class="srow">
-                <div>
-                  <div class="slabel">Encrypted Password Vault</div>
-                  <div id="vault-stats" class="sdesc">0 saved credentials · macOS Keychain</div>
-                </div>
-                <button id="btn-import-csv" class="pill-btn">Import CSV...</button>
+            <div id="vault-list-view">
+              <div class="vault-toolbar">
+                <input id="vault-search" type="text" placeholder="Search passwords..." autocomplete="off" />
+                <button id="btn-vault-add" class="pill-btn">Add</button>
+                <button id="btn-import-csv" class="pill-btn">Import CSV</button>
               </div>
-              <div class="srow">
-                <div class="sdesc">
-                  Export CSV from: <b>arc://password-manager/settings</b> · <b>dia://password-manager/settings</b> ·
-                  <b>chrome://password-manager/settings</b> · <b>brave://password-manager/settings</b> ·
-                  Firefox <b>about:logins</b>
+              <div id="vault-stats" class="sdesc" style="margin: 6px 2px">0 saved credentials · macOS Keychain</div>
+              <div id="vault-list" class="scard vault-list"></div>
+            </div>
+
+            <div id="vault-detail-view" class="hidden">
+              <div class="vault-detail-hdr">
+                <button id="vault-back" class="icon-btn" data-icon="chevron-left"></button>
+                <strong id="vault-detail-title">Password Detail</strong>
+              </div>
+              <div class="scard vault-form">
+                <label class="vfield">
+                  <span>Site URL</span>
+                  <input id="vd-origin" type="text" placeholder="https://example.com" />
+                </label>
+                <label class="vfield">
+                  <span>Username</span>
+                  <div class="vinput-row">
+                    <input id="vd-username" type="text" placeholder="username or email" />
+                    <button id="vd-copy-user" class="icon-btn" title="Copy username" data-icon="copy"></button>
+                  </div>
+                </label>
+                <label class="vfield">
+                  <span>Password</span>
+                  <div class="vinput-row">
+                    <input id="vd-password" type="password" placeholder="••••••••" />
+                    <button id="vd-toggle-pass" class="icon-btn" title="Show / Hide" data-icon="eye"></button>
+                    <button id="vd-copy-pass" class="icon-btn" title="Copy password" data-icon="copy"></button>
+                  </div>
+                </label>
+                <label class="vfield">
+                  <span>Note</span>
+                  <input id="vd-note" type="text" placeholder="Optional note..." />
+                </label>
+                <div class="vault-detail-actions">
+                  <button id="vd-save" class="pill-btn primary">Save</button>
+                  <button id="vd-delete" class="pill-btn danger">Delete</button>
                 </div>
               </div>
             </div>

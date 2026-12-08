@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron'
-import { AppStateSnapshot, HistoryEntry, ImportResult, ImportSourceInfo } from '../shared/types'
+import { AppStateSnapshot, HistoryEntry, ImportResult, ImportSourceInfo, VaultDetail, VaultListItem } from '../shared/types'
 
 const api = {
   getState: (): Promise<AppStateSnapshot> => ipcRenderer.invoke('browser:getState'),
@@ -7,6 +7,16 @@ const api = {
   detectImportSources: (): Promise<ImportSourceInfo[]> => ipcRenderer.invoke('import:detect'),
   runImport: (sourceId: string): Promise<ImportResult> => ipcRenderer.invoke('import:run', sourceId),
   importVaultCSV: (): Promise<{ imported: number }> => ipcRenderer.invoke('vault:importCSV'),
+  listVault: (query: string): Promise<VaultListItem[]> => ipcRenderer.invoke('vault:list', query),
+  getVaultDetail: (id: string): Promise<VaultDetail | null> => ipcRenderer.invoke('vault:getDetail', id),
+  saveVaultItem: (payload: {
+    id: string | null
+    origin: string
+    username: string
+    password: string
+    note?: string
+  }): Promise<VaultListItem | null> => ipcRenderer.invoke('vault:save', payload),
+  deleteVaultItem: (id: string): Promise<boolean> => ipcRenderer.invoke('vault:delete', id),
 
   openTab: (url: string) => ipcRenderer.send('browser:openTab', url),
   openShortcut: (sourceId: string, url: string, title: string) =>

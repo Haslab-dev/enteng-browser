@@ -125,7 +125,11 @@ export class BrowserManager {
       'import:detect',
       'import:run',
       'vault:importCSV',
-      'vault:getForPage'
+      'vault:getForPage',
+      'vault:list',
+      'vault:getDetail',
+      'vault:save',
+      'vault:delete'
     ]) {
       ipcMain.removeHandler(ch)
     }
@@ -1160,6 +1164,27 @@ export class BrowserManager {
     ipcMain.handle('vault:getForPage', (e) => {
       const url = e.sender.getURL()
       return this.vault.getCredentialsForURL(url)
+    })
+    ipcMain.handle('vault:list', (_e, query: string) => this.vault.listAll(query))
+    ipcMain.handle('vault:getDetail', (_e, id: string) => this.vault.getDetail(id))
+    ipcMain.handle(
+      'vault:save',
+      (_e, payload: { id: string | null; origin: string; username: string; password: string; note?: string }) => {
+        const res = this.vault.upsertCredential(
+          payload.id,
+          payload.origin,
+          payload.username,
+          payload.password,
+          payload.note
+        )
+        this.emitState()
+        return res
+      }
+    )
+    ipcMain.handle('vault:delete', (_e, id: string) => {
+      const ok = this.vault.deleteCredential(id)
+      this.emitState()
+      return ok
     })
 
     // CR-11: Password Vault Auto-Save Prompt
