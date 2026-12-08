@@ -1,0 +1,271 @@
+import {
+  AppStateSnapshot,
+  BloatWarning,
+  BrowserSettings,
+  ClearBrowsingDataOptions,
+  DownloadStatus,
+  HistoryEntry,
+  ImportSourceInfo,
+  MemoryStats,
+  ReaderArticle,
+  ShortcutItem,
+  SiteBoostRule,
+  TabState,
+  VaultDetail,
+  VaultListItem
+} from '../shared/types'
+
+declare global {
+  interface Window {
+    enteng: {
+      getState: () => Promise<AppStateSnapshot>
+      searchSuggestions: (query: string) => Promise<string[]>
+      setDefaultBrowser: () => Promise<boolean>
+      newWindow: (isPrivate?: boolean) => void
+      clearCacheAndSleep: () => Promise<boolean>
+      clearBrowsingData: (opts: ClearBrowsingDataOptions) => Promise<boolean>
+      searchHistory: (query: string, limit?: number) => Promise<HistoryEntry[]>
+      deleteHistory: (url: string) => Promise<boolean>
+      clearHistory: () => Promise<boolean>
+      detectImportSources: () => Promise<ImportSourceInfo[]>
+      runImport: (sourceId: string) => Promise<{
+        spacesImported: number
+        foldersImported: number
+        bookmarksImported: number
+        historyImported: number
+      }>
+      importBookmarksHTML: () => Promise<{ foldersImported: number; bookmarksImported: number }>
+      importVaultCSV: () => Promise<{ imported: number }>
+      listVault: (query: string) => Promise<VaultListItem[]>
+      getVaultDetail: (id: string) => Promise<VaultDetail | null>
+      saveVaultItem: (payload: {
+        id: string | null
+        origin: string
+        username: string
+        password: string
+        note?: string
+      }) => Promise<VaultListItem | null>
+      deleteVaultItem: (id: string) => Promise<boolean>
+      setupMasterPassword: (pw: string) => Promise<{ ok: boolean; error?: string }>
+      unlockMasterPassword: (pw: string) => Promise<boolean>
+      pickSyncFolder: () => Promise<{ ok: boolean; path: string; error?: string }>
+      clearSyncFolder: () => Promise<boolean>
+      syncNow: () => Promise<{ ok: boolean; error?: string }>
+      openTab: (url: string) => void
+      openShortcut: (sourceId: string, url: string, title: string) => void
+      openShortcutInSplit: (sourceId: string, url: string, title: string) => void
+      unloadShortcut: (tabId: string) => void
+      selectTab: (tabId: string) => void
+      toggleSplit: (tabId: string) => void
+      closeTab: (tabId: string) => void
+      reopenClosedTab: () => void
+      reorderTab: (fromId: string, toId: string) => void
+      reorderFavorite: (fromId: string, toId: string) => void
+      moveTabToFolder: (tabId: string, folderId: string) => void
+      moveTabToFavorites: (tabId: string, targetFavId?: string) => void
+      moveBookmarkToFavorites: (folderId: string, itemId: string, targetFavId?: string) => void
+      moveBookmarkToFolder: (fromFolderId: string, itemId: string, toFolderId: string) => void
+      reorderBookmark: (folderId: string, fromItemId: string, toItemId: string, insertAfter?: boolean) => void
+      removeFavorite: (favId: string) => void
+      removeBookmark: (folderId: string, itemId: string) => void
+      showDownloadInFinder: (id: string) => void
+      openDownload: (id: string) => void
+      pauseDownload: (id: string) => void
+      resumeDownload: (id: string) => void
+      cancelDownload: (id: string) => void
+      removeDownload: (id: string) => void
+      clearCompletedDownloads: () => void
+      clearDownloads: () => void
+      respondPermission: (payload: { id: string; allow: boolean; remember: boolean }) => void
+      revokePermission: (origin: string, permKey?: string) => void
+      clearAllPermissions: () => void
+      printActiveTab: () => void
+      exportActivePDF: () => void
+      confirmSavePassword: (override?: { origin?: string; username?: string; password?: string }) => void
+      dismissSavePassword: () => void
+      neverSavePassword: (origin?: string) => void
+      jumpFavorite: (indexZeroBased: number) => void
+      jumpLastTab: () => void
+      cycleTab: (reverse?: boolean) => void
+      setSpaceAccent: (spaceId: string, accent: string) => void
+      addRoutingRule: (pattern: string, spaceId: string) => void
+      removeRoutingRule: (ruleId: string) => void
+      ignoreBloatTab: (tabId: string) => void
+      openSidebarContextMenu: (opts: { tabId?: string; sourceId?: string; url?: string; title?: string }) => void
+      openFolderContextMenu: (folderId: string) => void
+      renameFolder: (folderId: string, newName: string) => void
+      togglePinTab: (tabId: string) => void
+      pinActiveToFavorites: () => void
+      createSpace: (name: string) => void
+      createFolder: (name: string) => void
+      navigate: (input: string, tabId?: string) => void
+      switchSpace: (spaceId: string) => void
+      toggleSidebar: () => void
+      updateSettings: (patch: Partial<BrowserSettings>) => void
+      sleepTab: (tabId: string) => void
+      sleepAllIdle: () => void
+      bookmarkActive: () => void
+      copyURL: () => void
+      toggleFolder: (folderId: string) => void
+      setAutoSleepMinutes: (mins: number) => void
+      toggleAdblock: () => void
+      back: (tabId?: string) => void
+      forward: (tabId?: string) => void
+      reload: (tabId?: string) => void
+      toggleMute: (tabId?: string) => void
+      toggleDevTools: () => void
+      extractReader: () => Promise<ReaderArticle | null>
+      updateBoost: (host: string, rule: SiteBoostRule) => void
+      captureArea: (rect: { x: number; y: number; width: number; height: number }) => Promise<{
+        ok: boolean
+        dataUrl?: string
+        width?: number
+        height?: number
+      }>
+      saveScreenshotPng: () => Promise<string | null>
+      findInPage: (query: string, forward: boolean) => void
+      stopFindInPage: () => void
+      closePeek: () => void
+      expandPeek: () => void
+      setOverlayOpen: (open: boolean) => void
+      setScratchpadSplit: (open: boolean) => void
+      readScratchpad: () => Promise<string>
+      writeScratchpad: (text: string) => Promise<void>
+      savePreset: (name: string) => void
+      loadPreset: (presetId: string) => void
+      deletePreset: (presetId: string) => void
+      onState: (cb: (state: AppStateSnapshot) => void) => void
+      onMemory: (cb: (mem: MemoryStats) => void) => void
+      onDownloadProgress: (cb: (dl: DownloadStatus) => void) => void
+      onBloatWarning: (cb: (warn: BloatWarning) => void) => void
+      onShortcut: (channel: string, cb: (payload?: unknown) => void) => void
+    }
+  }
+}
+
+export type SettingsTabKey = 'general' | 'tabs' | 'privacy' | 'spaces' | 'vault' | 'sync' | 'migration' | 'shortcuts'
+
+export interface CommandCandidate {
+  group: string
+  label: string
+  sub: string
+  run: () => void
+}
+
+export const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T
+
+export const ui = {
+  state: null as AppStateSnapshot | null,
+  commandBarOpen: false,
+  findBarOpen: false,
+  settingsOpen: false,
+  historyOpen: false,
+  readerOpen: false,
+  readerTabId: null as string | null,
+  spacePopoverOpen: false,
+  favPreviewOpen: false,
+  sslPopoverOpen: false,
+  downloadsDrawerOpen: false,
+  bloatToastOpen: false,
+  boostsPopoverOpen: false,
+  screenshotOpen: false,
+  screenshotToastOpen: false,
+  mruOpen: false,
+  scratchpadMode: 'closed' as 'closed' | 'overlay' | 'split',
+  presetModalOpen: false,
+  sidebarPeeking: false,
+  sidebarHideTimer: null as ReturnType<typeof setTimeout> | null,
+  draggingTabId: null as string | null,
+  draggingFavId: null as string | null,
+  draggingBookmark: null as { folderId: string; itemId: string } | null,
+  renamingFolderId: null as string | null,
+  previewFav: null as ShortcutItem | null,
+  favShowTimer: null as ReturnType<typeof setTimeout> | null,
+  favHideTimer: null as ReturnType<typeof setTimeout> | null
+}
+
+let toastTimer: ReturnType<typeof setTimeout> | null = null
+
+export function showToast (msg: string): void {
+  const toastEl = $<HTMLElement>('toast')
+  toastEl.textContent = msg
+  toastEl.classList.remove('hidden')
+  if (toastTimer) clearTimeout(toastTimer)
+  toastTimer = setTimeout(() => toastEl.classList.add('hidden'), 2200)
+}
+
+export function syncOverlays (): void {
+  const hasPassBanner = Boolean(ui.state?.pendingSaveCredential)
+  const hasPermPrompt = Boolean(ui.state?.pendingPermission)
+  const needsUiTop =
+    ui.commandBarOpen ||
+    ui.findBarOpen ||
+    ui.settingsOpen ||
+    ui.historyOpen ||
+    ui.readerOpen ||
+    ui.spacePopoverOpen ||
+    ui.favPreviewOpen ||
+    ui.sslPopoverOpen ||
+    ui.downloadsDrawerOpen ||
+    ui.bloatToastOpen ||
+    ui.boostsPopoverOpen ||
+    ui.screenshotOpen ||
+    ui.screenshotToastOpen ||
+    ui.mruOpen ||
+    ui.scratchpadMode === 'overlay' ||
+    ui.presetModalOpen ||
+    ui.sidebarPeeking ||
+    hasPassBanner ||
+    hasPermPrompt
+  window.enteng.setOverlayOpen(needsUiTop)
+
+  const hasLive = Boolean(ui.state?.activeTabId) && !ui.historyOpen && !ui.readerOpen && ui.scratchpadMode !== 'overlay'
+  $<HTMLElement>('app').classList.toggle('has-live-tab', hasLive)
+}
+
+export function escapeHTML (str: string): string {
+  return str.replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch] || ch))
+}
+
+export function displayHostFromUrl (rawUrl?: string): string {
+  if (!rawUrl) return ''
+  try {
+    return new URL(rawUrl).hostname.replace(/^www\./, '') || rawUrl
+  } catch {
+    return rawUrl
+  }
+}
+
+export function faviconForURL (rawUrl: string): string | null {
+  try {
+    const host = new URL(rawUrl).hostname
+    return host ? `https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=32` : null
+  } catch {
+    return null
+  }
+}
+
+export function hexToRgba (hex: string, alpha: number): string {
+  const clean = hex.replace('#', '')
+  if (clean.length !== 6) return 'rgb(24, 25, 29)'
+  const r = parseInt(clean.slice(0, 2), 16)
+  const g = parseInt(clean.slice(2, 4), 16)
+  const b = parseInt(clean.slice(4, 6), 16)
+  return `rgb(${Math.round(24 * (1 - alpha) + r * alpha)}, ${Math.round(25 * (1 - alpha) + g * alpha)}, ${Math.round(29 * (1 - alpha) + b * alpha)})`
+}
+
+export function formatBytes (bytes: number): string {
+  if (bytes <= 0) return '0 B'
+  const units = ['B', 'KB', 'MB', 'GB']
+  const idx = Math.min(units.length - 1, Math.floor(Math.log(bytes) / Math.log(1024)))
+  return `${(bytes / Math.pow(1024, idx)).toFixed(idx === 0 ? 0 : 1)} ${units[idx]}`
+}
+
+export function generateStrongPassword (length = 18): string {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%^&*-_'
+  const buf = new Uint32Array(length)
+  crypto.getRandomValues(buf)
+  let out = ''
+  for (let i = 0; i < length; i++) out += chars[buf[i] % chars.length]
+  return out
+}

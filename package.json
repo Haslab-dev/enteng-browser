@@ -7,6 +7,12 @@
   "build": {
     "appId": "com.hasdev.enteng",
     "productName": "Enteng",
+    "protocols": [
+      {
+        "name": "Web URL",
+        "schemes": ["http", "https"]
+      }
+    ],
     "directories": {
       "output": "release"
     },
@@ -14,13 +20,19 @@
       "dist/**/*",
       "assets/**/*",
       "src/renderer/index.html",
+      "src/renderer/little.html",
       "src/renderer/styles.css",
+      "src/renderer/styles/**/*.css",
       "package.json"
     ],
     "mac": {
       "icon": "assets/icon.icns",
       "category": "public.app-category.productivity",
       "identity": null,
+      "target": [
+        { "target": "dmg", "arch": ["arm64", "x64"] },
+        { "target": "dir", "arch": ["arm64", "x64"] }
+      ],
       "extendInfo": {
         "NSCameraUsageDescription": "Enteng uses your camera for video calls and websites you allow.",
         "NSMicrophoneUsageDescription": "Enteng uses your microphone for voice/video calls and websites you allow.",
@@ -36,8 +48,10 @@
   },
   "scripts": {
     "build:main": "tsc -p tsconfig.json",
-    "build:ui": "bun build src/renderer/app.ts --outdir dist/renderer --target browser",
+    "build:ui": "bun build src/renderer/app.ts src/renderer/little.ts --outdir dist/renderer --target browser",
     "build": "bun run build:main && bun run build:ui",
+    "package": "bun run build && ./node_modules/.bin/electron-builder --mac dmg",
+    "package:dir": "bun run build && ./node_modules/.bin/electron-builder --mac dir",
     "pack:mac": "bun run build && ./node_modules/.bin/electron-builder --mac dir",
     "build:mac": "bun run build && ./node_modules/.bin/electron-builder --mac dmg",
     "install:mac": "bash scripts/install-mac.sh",

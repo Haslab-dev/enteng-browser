@@ -3,6 +3,7 @@ export interface Space {
   name: string
   accent: string
   partition: string
+  updatedAt?: number
 }
 
 export interface ShortcutItem {
@@ -11,6 +12,7 @@ export interface ShortcutItem {
   url: string
   badge: string
   favicon?: string
+  updatedAt?: number
 }
 
 export interface BookmarkFolder {
@@ -21,6 +23,7 @@ export interface BookmarkFolder {
   icon?: string
   color?: string
   items: ShortcutItem[]
+  updatedAt?: number
 }
 
 export interface TabState {
@@ -54,19 +57,97 @@ export interface HistoryEntry {
 export interface BrowserSettings {
   sidebarVisible: boolean
   sidebarWidth: number
+  tabLayout?: 'sidebar' | 'topbar'
+  extendTint?: boolean
   autoSleepMinutes: number
+  maxActiveTabs?: number
   archiveHours: number
   adblockEnabled: boolean
+  autoPipEnabled?: boolean
   searchEngineUrl: string
+  syncFolderPath?: string
+  openExternalInLittleEnteng?: boolean
+  bloatThresholdMB?: number
+}
+
+export interface UrlRoutingRule {
+  id: string
+  pattern: string
+  spaceId: string
+  updatedAt?: number
+}
+
+export interface SiteBoostRule {
+  darkFilter?: boolean
+  css?: string
+}
+
+export interface WorkspacePresetTab {
+  title: string
+  url: string
+  sourceId?: string
+  pinned?: boolean
+}
+
+export interface WorkspacePreset {
+  id: string
+  spaceId: string
+  name: string
+  tabs: WorkspacePresetTab[]
+  splitPair?: [number, number]
+  updatedAt?: number
+}
+
+export interface BloatWarning {
+  tabId: string
+  title: string
+  memoryMB: number
+  cpuPercent: number
+  reason: 'memory' | 'cpu'
 }
 
 export interface DownloadStatus {
   id: string
   filename: string
+  url?: string
   savePath?: string
   receivedBytes: number
   totalBytes: number
+  startedAt: number
+  paused?: boolean
   state: 'progressing' | 'completed' | 'cancelled' | 'interrupted'
+}
+
+export type PermissionDecision = 'allow' | 'block'
+
+export interface PendingPermissionPrompt {
+  id: string
+  origin: string
+  host: string
+  permission: string
+  label: string
+}
+
+export interface ClearBrowsingDataOptions {
+  scope: 'current' | 'all'
+  range: '1h' | '24h' | 'all'
+  history: boolean
+  cache: boolean
+  cookies: boolean
+}
+
+export interface ReaderBlock {
+  tag: 'h2' | 'h3' | 'p' | 'blockquote' | 'pre' | 'li'
+  text: string
+}
+
+export interface ReaderArticle {
+  title: string
+  byline: string
+  siteName: string
+  url: string
+  readingMinutes: number
+  blocks: ReaderBlock[]
 }
 
 export interface MemoryStats {
@@ -110,26 +191,45 @@ export interface VaultDetail extends VaultListItem {
   password: string
 }
 
+export interface SyncStatus {
+  syncFolderPath: string
+  deviceId: string
+  lastSyncAt: number | null
+  lastError: string | null
+  vaultMode: 'local' | 'e2ee-locked' | 'e2ee-unlocked'
+}
+
 export interface PendingCredentialPrompt {
   origin: string
   host: string
   username: string
   password: string
+  isUpdate?: boolean
 }
 
 export interface AppStateSnapshot {
+  windowId?: string
+  isPrivate?: boolean
+  isDefaultBrowser?: boolean
   spaces: Space[]
   activeSpaceId: string
   favorites: ShortcutItem[]
   folders: BookmarkFolder[]
   tabs: TabState[]
+  mruTabIds?: string[]
   activeTabId: string | null
   splitTabId: string | null
   peekUrl: string | null
   miniPlayerTab: TabState | null
   settings: BrowserSettings
+  routingRules?: UrlRoutingRule[]
+  siteBoosts?: Record<string, SiteBoostRule>
+  presets?: WorkspacePreset[]
   memory: MemoryStats
   downloads: DownloadStatus[]
+  permissions: Record<string, Record<string, PermissionDecision>>
+  pendingPermission: PendingPermissionPrompt | null
+  syncStatus?: SyncStatus
   historyCount: number
   vaultCount: number
   pendingSaveCredential: PendingCredentialPrompt | null

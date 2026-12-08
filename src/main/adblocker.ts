@@ -19,6 +19,10 @@ export class AdblockManager {
         read: fs.readFile,
         write: fs.writeFile
       })
+      // Disable continuous per-frame MutationObserver cosmetic scanning to keep SPA CPU usage low
+      if (this.blocker?.config) {
+        ;(this.blocker.config as { enableMutationObserver?: boolean }).enableMutationObserver = false
+      }
       for (const sess of this.attachedSessions) {
         this.enableOnSession(sess)
       }

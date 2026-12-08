@@ -11,12 +11,21 @@
   </head>
   <body>
     <div id="app">
+      <!-- Left-edge hover trigger when sidebar is collapsed -->
+      <div id="sidebar-edge-trigger" class="sidebar-edge-trigger hidden"></div>
+
+      <!-- Left Sidebar (Sidebar Tab Layout) -->
       <aside id="sidebar">
         <div class="sb-top">
-          <div class="space-badge" id="space-badge">
+          <button id="space-badge" class="space-badge" title="Switch Space">
             <span class="dot" id="space-dot"></span>
             <span id="space-name">Work</span>
-          </div>
+            <span class="space-chev" data-icon="chevron-down" data-size="12"></span>
+          </button>
+          <span id="private-pill" class="private-pill hidden">
+            <span data-icon="incognito" data-size="12"></span>
+            <span>Private</span>
+          </span>
         </div>
 
         <div id="favorites-wrap" class="favorites-wrap">
@@ -25,11 +34,15 @@
 
         <div class="sb-scroll">
           <div id="folders-list" class="folders-list"></div>
-          <div id="tabs-list" class="tabs-list"></div>
+
+          <div class="sb-section-divider"></div>
+
           <button id="btn-new-tab" class="new-tab-btn">
-            <span class="plus-glyph" data-icon="plus"></span>
+            <span class="plus-glyph" data-icon="plus" data-size="14"></span>
             <span>New Tab</span>
           </button>
+
+          <div id="tabs-list" class="tabs-list"></div>
         </div>
 
         <!-- Sidebar Mini-Player (Meet / Teams / Audio) -->
@@ -42,7 +55,10 @@
         </div>
 
         <div class="sb-footer">
-          <button id="btn-settings" class="footer-icon-btn" title="Settings & Migration (⌘,)" data-icon="settings"></button>
+          <div class="sb-footer-left">
+            <button id="btn-history" class="footer-icon-btn" title="History (⌘Y)" data-icon="clock" data-size="15"></button>
+            <button id="btn-settings" class="footer-icon-btn" title="Settings (⌘,)" data-icon="settings" data-size="15"></button>
+          </div>
           <div id="space-switcher" class="space-dots"></div>
           <button id="btn-sleep-all" class="footer-ram-btn" title="Sleep idle tabs (⌘⇧S)">
             <span id="ram-text">0M</span>
@@ -50,60 +66,271 @@
         </div>
       </aside>
 
+      <!-- Main Column -->
       <main id="main">
+        <!-- Optional Top Bar Tab Strip (when Tab layout = Top bar) -->
+        <div id="topbar-strip" class="topbar-strip hidden">
+          <div class="topbar-strip-left">
+            <button id="tb-space-badge" class="space-badge compact" title="Switch Space">
+              <span class="dot" id="tb-space-dot"></span>
+              <span id="tb-space-name">Work</span>
+            </button>
+            <span id="tb-private-pill" class="private-pill hidden">
+              <span data-icon="incognito" data-size="11"></span>
+              <span>Private</span>
+            </span>
+            <div id="tb-favorites-row" class="tb-favorites-row"></div>
+          </div>
+          <div id="tb-tabs-row" class="tb-tabs-row"></div>
+          <div class="topbar-strip-right">
+            <button id="tb-new-tab" class="icon-btn" title="New Tab (⌘T)" data-icon="plus" data-size="14"></button>
+            <button id="tb-downloads" class="icon-btn" title="Downloads (⌘⇧J)" data-icon="download" data-size="14"></button>
+            <button id="tb-history" class="icon-btn" title="History (⌘Y)" data-icon="clock" data-size="14"></button>
+            <button id="tb-settings" class="icon-btn" title="Settings (⌘,)" data-icon="settings" data-size="14"></button>
+          </div>
+        </div>
+
+        <!-- Unified Single-Pane Toolbar -->
         <header id="toolbar">
           <div id="toolbar-left" class="tb-group">
-            <button id="btn-sidebar" class="icon-btn" title="Toggle Sidebar (⌘S)" data-icon="layout-sidebar"></button>
-            <button id="btn-back" class="icon-btn" title="Back" data-icon="chevron-left"></button>
-            <button id="btn-forward" class="icon-btn" title="Forward" data-icon="chevron-right"></button>
-            <button id="btn-reload" class="icon-btn" title="Reload (⌘R)" data-icon="refresh"></button>
+            <button id="btn-sidebar" class="icon-btn" title="Toggle Sidebar (⌘S)" data-icon="layout-sidebar" data-size="15"></button>
+            <button id="btn-back" class="icon-btn" title="Back" data-icon="chevron-left" data-size="15"></button>
+            <button id="btn-forward" class="icon-btn" title="Forward" data-icon="chevron-right" data-size="15"></button>
+            <button id="btn-reload" class="icon-btn" title="Reload (⌘R)" data-icon="refresh" data-size="14"></button>
           </div>
 
-          <form id="addr-form" class="addr-form">
-            <input
-              id="addr-input"
-              type="text"
-              placeholder="Search or enter URL (⌘L)"
-              autocomplete="off"
-              spellcheck="false"
-            />
-          </form>
+          <div id="addr-wrap" class="addr-wrap">
+            <button id="addr-sec-btn" class="addr-sec-btn hidden" type="button" title="Connection security & site permissions"></button>
+            <button id="addr-display" class="addr-display" type="button" title="Click or press ⌘L to edit URL">
+              <span id="addr-host" class="addr-host"></span>
+              <span id="addr-sep" class="addr-sep hidden">/</span>
+              <span id="addr-title" class="addr-title">Search or enter URL</span>
+            </button>
+            <form id="addr-form" class="addr-form hidden">
+              <input
+                id="addr-input"
+                type="text"
+                placeholder="Search or enter URL (⌘L)"
+                autocomplete="off"
+                spellcheck="false"
+              />
+            </form>
+          </div>
 
-          <div class="tb-group">
-            <button id="btn-bookmark" class="icon-btn" title="Bookmark to Folder" data-icon="bookmark"></button>
-            <button id="btn-pin-fav" class="icon-btn" title="Pin to Favorites" data-icon="star"></button>
-            <button id="btn-copy-url" class="icon-btn" title="Copy URL (⌘⇧C)" data-icon="link"></button>
-            <button id="btn-mute" class="icon-btn" title="Mute / Unmute" data-icon="volume"></button>
-            <button id="btn-devtools" class="icon-btn" title="DevTools (⌥⌘I)" data-icon="terminal-2"></button>
+          <div class="tb-group tb-actions">
+            <button id="btn-adblock-pill" class="tb-status-pill" title="Ad & Tracker Blocker">
+              <span data-icon="shield" data-size="13"></span>
+            </button>
+            <button id="btn-downloads" class="icon-btn dl-tb-btn" title="Downloads (⌘⇧J)">
+              <span data-icon="download" data-size="15"></span>
+              <span id="dl-active-dot" class="dl-active-dot hidden"></span>
+            </button>
+            <button id="btn-reader" class="icon-btn" title="Reader Mode (⌘⌥R)" data-icon="book" data-size="15"></button>
+            <button id="btn-boost" class="icon-btn" title="Page Boosts (Dark Filter / CSS)" data-icon="palette" data-size="15"></button>
+            <button id="btn-screenshot" class="icon-btn" title="Area Screenshot (⌘⇧X / ⌘⌥S)" data-icon="camera" data-size="15"></button>
+            <button id="btn-bookmark" class="icon-btn" title="Bookmark to Folder" data-icon="bookmark" data-size="15"></button>
+            <button id="btn-pin-fav" class="icon-btn" title="Pin to Favorites" data-icon="star" data-size="15"></button>
+            <button id="btn-copy-url" class="icon-btn" title="Copy URL (⌘⇧C)" data-icon="link" data-size="15"></button>
+            <button id="btn-mute" class="icon-btn" title="Mute / Unmute" data-icon="volume" data-size="15"></button>
+            <button id="btn-devtools" class="icon-btn" title="DevTools (⌥⌘I)" data-icon="terminal-2" data-size="15"></button>
           </div>
         </header>
 
-        <section id="empty-view" class="empty-view">
-          <div class="empty-logo" data-icon="sparkles" data-size="36"></div>
-          <form id="empty-search-form" class="empty-search-box">
-            <span class="empty-search-icon" data-icon="search"></span>
-            <input
-              id="empty-search-input"
-              type="text"
-              placeholder="Ask anything or enter URL..."
-              autocomplete="off"
-              spellcheck="false"
-            />
-            <span class="kbd">⌘T</span>
-          </form>
+        <!-- Dual-Pane Split View Headers (shown when Split View is active) -->
+        <header id="split-toolbar" class="split-toolbar hidden">
+          <div id="split-hdr-left" class="split-pane-hdr active-pane">
+            <div class="tb-group">
+              <button id="sl-sidebar" class="icon-btn" title="Toggle Sidebar (⌘S)" data-icon="layout-sidebar" data-size="15"></button>
+              <button id="sl-back" class="icon-btn" title="Back" data-icon="chevron-left" data-size="15"></button>
+              <button id="sl-forward" class="icon-btn" title="Forward" data-icon="chevron-right" data-size="15"></button>
+              <button id="sl-reload" class="icon-btn" title="Reload" data-icon="refresh" data-size="14"></button>
+            </div>
+            <div class="addr-wrap">
+              <button id="sl-addr-display" class="addr-display" type="button">
+                <span id="sl-addr-host" class="addr-host"></span>
+                <span id="sl-addr-sep" class="addr-sep hidden">/</span>
+                <span id="sl-addr-title" class="addr-title"></span>
+              </button>
+              <form id="sl-addr-form" class="addr-form hidden">
+                <input id="sl-addr-input" type="text" placeholder="Enter URL..." autocomplete="off" spellcheck="false" />
+              </form>
+            </div>
+            <div class="tb-group">
+              <button id="sl-mute" class="icon-btn" title="Mute / Unmute" data-icon="volume" data-size="14"></button>
+              <button id="sl-close" class="icon-btn" title="Close Tab" data-icon="x" data-size="14"></button>
+            </div>
+          </div>
+
+          <div id="split-hdr-right" class="split-pane-hdr">
+            <div class="tb-group">
+              <button id="sr-back" class="icon-btn" title="Back" data-icon="chevron-left" data-size="15"></button>
+              <button id="sr-forward" class="icon-btn" title="Forward" data-icon="chevron-right" data-size="15"></button>
+              <button id="sr-reload" class="icon-btn" title="Reload" data-icon="refresh" data-size="14"></button>
+            </div>
+            <div class="addr-wrap">
+              <button id="sr-addr-display" class="addr-display" type="button">
+                <span id="sr-addr-host" class="addr-host"></span>
+                <span id="sr-addr-sep" class="addr-sep hidden">/</span>
+                <span id="sr-addr-title" class="addr-title"></span>
+              </button>
+              <form id="sr-addr-form" class="addr-form hidden">
+                <input id="sr-addr-input" type="text" placeholder="Enter URL..." autocomplete="off" spellcheck="false" />
+              </form>
+            </div>
+            <div class="tb-group">
+              <button id="sr-focus" class="icon-btn" title="Make Primary Tab" data-icon="layout-columns" data-size="14"></button>
+              <button id="sr-mute" class="icon-btn" title="Mute / Unmute" data-icon="volume" data-size="14"></button>
+              <button id="sr-close" class="icon-btn" title="Close Split Pane" data-icon="x" data-size="14"></button>
+            </div>
+          </div>
+        </header>
+
+        <!-- Workspace Area below Toolbars -->
+        <div class="main-body">
+          <!-- Empty / New Tab Canvas -->
+          <section id="empty-view" class="empty-view">
+          <div class="empty-inner">
+            <div class="empty-space-pill">
+              <span class="dot" id="empty-space-dot"></span>
+              <span id="empty-space-label">Work Space</span>
+            </div>
+            <form id="empty-search-form" class="empty-search-box">
+              <span class="empty-search-icon" data-icon="search" data-size="16"></span>
+              <input
+                id="empty-search-input"
+                type="text"
+                placeholder="Search the web or enter URL..."
+                autocomplete="off"
+                spellcheck="false"
+              />
+              <span class="kbd">⌘T</span>
+            </form>
+            <div id="empty-quick-favs" class="empty-quick-favs"></div>
+          </div>
         </section>
+
+        <!-- Built-in Dia-style History View (enteng://history) -->
+        <section id="history-view" class="history-view hidden">
+          <aside class="history-nav">
+            <div class="history-brand">
+              <span class="history-brand-icon" data-icon="clock" data-size="17"></span>
+              <h2>History</h2>
+            </div>
+            <button class="hnav-item active" data-hmode="all">
+              <span data-icon="clock" data-size="15"></span>
+              <span>Browsing history</span>
+            </button>
+            <button class="hnav-item" data-hmode="top">
+              <span data-icon="star" data-size="15"></span>
+              <span>Most visited</span>
+            </button>
+            <button id="btn-clear-history" class="hnav-item danger-item">
+              <span data-icon="trash" data-size="15"></span>
+              <span>Clear browsing data</span>
+            </button>
+            <div class="history-nav-spacer"></div>
+            <button id="btn-close-history" class="hnav-item">
+              <span data-icon="arrow-back-up" data-size="15"></span>
+              <span>Back to browsing</span>
+            </button>
+          </aside>
+
+          <div class="history-main">
+            <div class="history-topbar">
+              <div class="history-search-wrap">
+                <span data-icon="search" data-size="15"></span>
+                <input id="history-search-input" type="text" placeholder="Search history..." autocomplete="off" spellcheck="false" />
+              </div>
+              <button id="history-close-x" class="icon-btn" title="Close History (Esc)" data-icon="x" data-size="16"></button>
+            </div>
+            <div id="history-groups" class="history-groups"></div>
+          </div>
+        </section>
+
+        <!-- Clean Reader Mode Overlay (⌘⌥R) -->
+        <section id="reader-overlay" class="reader-overlay theme-dark hidden">
+          <div class="reader-toolbar">
+            <div class="reader-meta">
+              <span id="reader-site" class="reader-site"></span>
+              <span id="reader-mins" class="reader-mins"></span>
+            </div>
+            <div class="reader-controls">
+              <div id="reader-theme-group" class="seg-group">
+                <button class="seg-btn active" data-rtheme="dark" type="button">Dark</button>
+                <button class="seg-btn" data-rtheme="sepia" type="button">Sepia</button>
+                <button class="seg-btn" data-rtheme="light" type="button">Light</button>
+              </div>
+              <button id="reader-font-dec" class="pill-btn" type="button" title="Smaller text">A-</button>
+              <button id="reader-font-inc" class="pill-btn" type="button" title="Larger text">A+</button>
+              <button id="reader-close" class="icon-btn" title="Exit Reader Mode (Esc)" data-icon="x" data-size="15"></button>
+            </div>
+          </div>
+          <div class="reader-scroll">
+            <article id="reader-article" class="reader-article"></article>
+          </div>
+        </section>
+
+        <!-- Built-in Markdown Scratchpad (CR-22) -->
+        <aside id="scratchpad-pane" class="scratchpad-pane hidden">
+          <div class="scratchpad-hdr">
+            <strong>Scratchpad</strong>
+            <div class="tb-group">
+              <button id="scratchpad-preview-btn" class="pill-btn" type="button">Preview</button>
+              <button id="scratchpad-split-btn" class="pill-btn" type="button">Split</button>
+              <button id="scratchpad-close-btn" class="icon-btn" title="Close Scratchpad (Esc)" data-icon="x" data-size="14"></button>
+            </div>
+          </div>
+          <textarea id="scratchpad-editor" class="scratchpad-editor" placeholder="# Quick notes in Markdown..." spellcheck="false"></textarea>
+          <div id="scratchpad-preview" class="scratchpad-preview hidden"></div>
+        </aside>
+        </div>
       </main>
+    </div>
+
+    <!-- Floating Favorite Hover Preview Card -->
+    <div id="fav-preview" class="fav-preview hidden">
+      <div class="fav-preview-title" id="fp-title"></div>
+      <div class="fav-preview-host" id="fp-host"></div>
+      <div class="fav-preview-actions">
+        <button id="fp-reset" class="fp-btn" title="Open / Reset URL" data-icon="arrow-back-up" data-size="14"></button>
+        <button id="fp-bookmark" class="fp-btn" title="Copy Link" data-icon="link" data-size="14"></button>
+        <button id="fp-split" class="fp-btn" title="Open in Split View" data-icon="layout-columns" data-size="14"></button>
+        <button id="fp-sleep" class="fp-btn" title="Sleep / Unload" data-icon="moon" data-size="14"></button>
+        <button id="fp-remove" class="fp-btn fp-danger" title="Remove from Favorites" data-icon="trash" data-size="14"></button>
+      </div>
+    </div>
+
+    <!-- Space Switcher Popover -->
+    <div id="space-popover" class="space-popover hidden"></div>
+
+    <!-- Ctrl+Tab Visual MRU Tab Switcher (CR-21) -->
+    <div id="mru-switcher" class="mru-switcher hidden">
+      <div class="mru-hdr">Recent Tabs <span class="cmd-item-sub">⌃Tab · Release Ctrl to switch</span></div>
+      <div id="mru-list" class="mru-list"></div>
+    </div>
+
+    <!-- Save Workspace Preset Modal (CR-23) -->
+    <div id="preset-overlay" class="overlay hidden">
+      <form id="preset-save-form" class="preset-modal">
+        <strong>Save Workspace Preset</strong>
+        <div class="sdesc">Save active Space tabs and Split View layout for 1-click restore.</div>
+        <input id="preset-name-input" type="text" placeholder="Preset name (e.g. Morning Standup)..." autocomplete="off" />
+        <div class="tb-group" style="justify-content:flex-end">
+          <button id="preset-cancel-btn" class="pill-btn" type="button">Cancel</button>
+          <button class="pill-btn primary-green" type="submit">Save Preset</button>
+        </div>
+      </form>
     </div>
 
     <!-- Floating Command Bar (Cmd+T) -->
     <div id="cmd-overlay" class="overlay hidden">
       <div class="cmd-modal">
         <div class="cmd-input-wrap">
-          <span class="cmd-search-icon" data-icon="search"></span>
+          <span class="cmd-search-icon" data-icon="search" data-size="16"></span>
           <input
             id="cmd-input"
             type="text"
-            placeholder="Search or enter URL..."
+            placeholder="Search tabs, history, or enter URL..."
             autocomplete="off"
             spellcheck="false"
           />
@@ -113,79 +340,339 @@
       </div>
     </div>
 
-    <!-- Dia/Arc-style Settings & Migration Modal (Cmd+,) -->
+    <!-- Dia-style Settings Modal (Cmd+,) -->
     <div id="settings-overlay" class="overlay hidden">
       <div class="settings-modal">
         <aside class="settings-nav">
-          <button class="snav-item active" data-tab="general">General & Memory</button>
-          <button class="snav-item" data-tab="migration">Migration & Import</button>
-          <button class="snav-item" data-tab="vault">Password Vault</button>
-          <button class="snav-item" data-tab="shortcuts">Shortcuts</button>
+          <button class="snav-item active" data-tab="general">
+            <span data-icon="sliders" data-size="15"></span>
+            <span>General</span>
+          </button>
+          <button class="snav-item" data-tab="tabs">
+            <span data-icon="layout-sidebar" data-size="15"></span>
+            <span>Tabs</span>
+          </button>
+          <button class="snav-item" data-tab="privacy">
+            <span data-icon="shield" data-size="15"></span>
+            <span>Privacy</span>
+          </button>
+          <button class="snav-item" data-tab="spaces">
+            <span data-icon="users" data-size="15"></span>
+            <span>Spaces</span>
+          </button>
+          <button class="snav-item" data-tab="vault">
+            <span data-icon="key" data-size="15"></span>
+            <span>Vault</span>
+          </button>
+          <button class="snav-item" data-tab="sync">
+            <span data-icon="refresh" data-size="15"></span>
+            <span>Sync</span>
+          </button>
+          <button class="snav-item" data-tab="migration">
+            <span data-icon="download" data-size="15"></span>
+            <span>Migration</span>
+          </button>
+          <button class="snav-item" data-tab="shortcuts">
+            <span data-icon="keyboard" data-size="15"></span>
+            <span>Shortcuts</span>
+          </button>
         </aside>
+
         <div class="settings-pane">
           <div class="settings-hdr">
-            <h3 id="settings-title">General & Memory</h3>
-            <button id="settings-close" class="icon-btn" data-icon="x"></button>
+            <div class="settings-hdr-left">
+              <div class="settings-nav-arrows">
+                <button id="set-nav-back" class="sarrow-btn" title="Back" data-icon="chevron-left" data-size="14"></button>
+                <button id="set-nav-fwd" class="sarrow-btn" title="Forward" data-icon="chevron-right" data-size="14"></button>
+              </div>
+              <h3 id="settings-title">General</h3>
+            </div>
+            <button id="settings-close" class="icon-btn" title="Close (Esc)" data-icon="x" data-size="15"></button>
           </div>
 
+          <!-- General Tab -->
           <div id="stab-general" class="stab-content">
+            <div class="ssection-title">Search & Workspace</div>
             <div class="scard">
               <div class="srow">
                 <div>
-                  <div class="slabel">Ad & Tracker Blocker</div>
-                  <div class="sdesc">Ghostery network-level blocking per Space</div>
+                  <div class="slabel">Default Search Engine</div>
+                  <div class="sdesc">Used when typing queries in Command Bar or URL bar</div>
                 </div>
-                <button id="set-adblock" class="toggle-btn">ON</button>
-              </div>
-              <div class="srow">
-                <div>
-                  <div class="slabel">Auto-Sleep Idle Tabs</div>
-                  <div class="sdesc">Destroy inactive WebContentsView after idle timeout</div>
-                </div>
-                <button id="set-autosleep" class="pill-btn">3m</button>
-              </div>
-              <div class="srow">
-                <div>
-                  <div class="slabel">Create Space</div>
-                  <div class="sdesc">Isolated cookie/session profile</div>
-                </div>
-                <div class="s-inline">
-                  <input id="new-space-input" type="text" placeholder="Space name..." />
-                  <button id="new-space-btn" class="pill-btn">Add</button>
-                </div>
+                <select id="set-search-engine" class="s-select">
+                  <option value="https://www.google.com/search?q=">Google</option>
+                  <option value="https://duckduckgo.com/?q=">DuckDuckGo</option>
+                  <option value="https://kagi.com/search?q=">Kagi</option>
+                  <option value="https://www.bing.com/search?q=">Bing</option>
+                </select>
               </div>
               <div class="srow">
                 <div>
                   <div class="slabel">Create Bookmark Folder</div>
-                  <div class="sdesc">Added to active Space</div>
+                  <div class="sdesc">Added directly to your active Space sidebar</div>
                 </div>
                 <div class="s-inline">
                   <input id="new-folder-input" type="text" placeholder="Folder name..." />
-                  <button id="new-folder-btn" class="pill-btn">Add</button>
+                  <button id="new-folder-btn" class="pill-btn primary-green">Add</button>
                 </div>
               </div>
             </div>
-          </div>
 
-          <div id="stab-migration" class="stab-content hidden">
-            <div id="import-sources" class="scard"></div>
+            <div class="ssection-title">Memory Overview</div>
             <div class="scard">
               <div class="srow">
                 <div>
-                  <div class="slabel">Import Bookmarks HTML (Dia / Any Browser)</div>
-                  <div class="sdesc">Dia encrypts folders locally — export via dia://bookmarks -> Export Bookmarks</div>
+                  <div class="slabel">Live Tab Footprint</div>
+                  <div class="sdesc" id="set-mem-summary">0 active · 0 sleeping</div>
                 </div>
-                <button id="btn-import-html" class="pill-btn">Import HTML...</button>
+                <button id="set-sleep-now" class="pill-btn">Sleep Idle Now</button>
               </div>
             </div>
-            <div id="import-status" class="import-status"></div>
+
+            <div class="ssection-title">Default Browser</div>
+            <div class="scard">
+              <div class="srow">
+                <div>
+                  <div class="slabel">Web Links (http / https)</div>
+                  <div class="sdesc" id="set-default-browser-status">Enteng is not the default browser</div>
+                </div>
+                <button id="btn-set-default-browser" class="pill-btn primary-green" type="button">Set as Default</button>
+              </div>
+            </div>
           </div>
 
+          <!-- Tabs Tab (matching Screenshot 4) -->
+          <div id="stab-tabs" class="stab-content hidden">
+            <div class="scard">
+              <div class="srow layout-row">
+                <div>
+                  <div class="slabel">Tab layout</div>
+                  <div class="sdesc">Choose between classic Sidebar or compact Top bar</div>
+                </div>
+                <div class="layout-picker">
+                  <button id="layout-opt-topbar" class="layout-card" type="button">
+                    <div class="layout-thumb thumb-topbar">
+                      <div class="lt-dots"><span></span><span></span><span></span></div>
+                      <div class="lt-strip"><span class="lt-tab-active"></span><span class="lt-tab"></span></div>
+                      <div class="lt-body"></div>
+                    </div>
+                    <span>Top bar</span>
+                  </button>
+                  <button id="layout-opt-sidebar" class="layout-card active" type="button">
+                    <div class="layout-thumb thumb-sidebar">
+                      <div class="lt-side">
+                        <div class="lt-dots"><span></span><span></span><span></span></div>
+                        <div class="lt-bar"></div>
+                        <div class="lt-bar short"></div>
+                      </div>
+                      <div class="lt-body"></div>
+                    </div>
+                    <span>Sidebar</span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="srow">
+                <div>
+                  <div class="slabel">Extend Space color into sidebar</div>
+                  <div class="sdesc">Subtly tint sidebar surfaces with your active Space accent</div>
+                </div>
+                <button id="set-extend-tint" class="switch-btn on" role="switch" aria-checked="true">
+                  <span class="switch-thumb"></span>
+                </button>
+              </div>
+
+              <div class="srow">
+                <div>
+                  <div class="slabel">Auto Picture-in-Picture</div>
+                  <div class="sdesc">Float playing video when switching away to another tab</div>
+                </div>
+                <button id="set-autopip" class="switch-btn on" role="switch" aria-checked="true">
+                  <span class="switch-thumb"></span>
+                </button>
+              </div>
+
+              <div class="srow">
+                <div>
+                  <div class="slabel">Auto-sleep idle tabs</div>
+                  <div class="sdesc">Destroy inactive WebContentsViews after idle timeout to save RAM</div>
+                </div>
+                <div id="set-autosleep-group" class="seg-group">
+                  <button class="seg-btn" data-mins="1">1m</button>
+                  <button class="seg-btn active" data-mins="3">3m</button>
+                  <button class="seg-btn" data-mins="5">5m</button>
+                  <button class="seg-btn" data-mins="10">10m</button>
+                  <button class="seg-btn" data-mins="0">Off</button>
+                </div>
+              </div>
+
+              <div class="srow">
+                <div>
+                  <div class="slabel">Max active tabs in RAM</div>
+                  <div class="sdesc">Auto-sleep oldest background tabs once cap is reached</div>
+                </div>
+                <div id="set-maxactive-group" class="seg-group">
+                  <button class="seg-btn" data-cap="3">3</button>
+                  <button class="seg-btn active" data-cap="5">5</button>
+                  <button class="seg-btn" data-cap="8">8</button>
+                  <button class="seg-btn" data-cap="0">Off</button>
+                </div>
+              </div>
+
+              <div class="srow">
+                <div>
+                  <div class="slabel">Auto-archive old tabs</div>
+                  <div class="sdesc">Clean up non-pinned tabs inactive beyond threshold</div>
+                </div>
+                <div id="set-archive-group" class="seg-group">
+                  <button class="seg-btn" data-hours="12">12h</button>
+                  <button class="seg-btn active" data-hours="24">24h</button>
+                  <button class="seg-btn" data-hours="72">72h</button>
+                  <button class="seg-btn" data-hours="0">Off</button>
+                </div>
+              </div>
+              <div class="srow">
+                <div>
+                  <div class="slabel">Tab Bloat Threshold</div>
+                  <div class="sdesc">Warn when an active tab exceeds RAM cap or sustains &gt;85% CPU</div>
+                </div>
+                <div id="set-bloat-group" class="seg-group">
+                  <button class="seg-btn" data-mb="500">500M</button>
+                  <button class="seg-btn active" data-mb="650">650M</button>
+                  <button class="seg-btn" data-mb="900">900M</button>
+                  <button class="seg-btn" data-mb="0">Off</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="ssection-title">Peek &amp; Little Enteng</div>
+            <div class="sdesc section-note">
+              Hold Shift+Click for Peek overlay, or Shift+Alt+Click to open links in a floating Little Enteng window.
+            </div>
+          </div>
+
+          <!-- Privacy Tab (matching Screenshot 5) -->
+          <div id="stab-privacy" class="stab-content hidden">
+            <div class="ssection-title">Content blocking</div>
+            <div class="scard">
+              <div class="srow">
+                <div class="srow-icon-wrap">
+                  <span class="sbadge-icon red" data-icon="shield" data-size="14"></span>
+                  <div>
+                    <div class="slabel">Block ads & trackers</div>
+                    <div class="sdesc">Ghostery network-level blocking across all Space sessions</div>
+                  </div>
+                </div>
+                <button id="set-adblock" class="switch-btn on" role="switch" aria-checked="true">
+                  <span class="switch-thumb"></span>
+                </button>
+              </div>
+            </div>
+
+            <div class="ssection-title">Site Permissions</div>
+            <div id="set-permissions-list" class="scard"></div>
+
+            <div class="ssection-title">Clear Browsing Data</div>
+            <div class="scard">
+              <div class="srow">
+                <div>
+                  <div class="slabel">Scope</div>
+                  <div class="sdesc">Target active Space or all Spaces</div>
+                </div>
+                <div id="cbd-scope-group" class="seg-group">
+                  <button class="seg-btn active" data-cbd-scope="current" type="button">Current Space</button>
+                  <button class="seg-btn" data-cbd-scope="all" type="button">All Spaces</button>
+                </div>
+              </div>
+              <div class="srow">
+                <div>
+                  <div class="slabel">Time range</div>
+                  <div class="sdesc">Applies to browsing history</div>
+                </div>
+                <div id="cbd-range-group" class="seg-group">
+                  <button class="seg-btn" data-cbd-range="1h" type="button">Last Hour</button>
+                  <button class="seg-btn" data-cbd-range="24h" type="button">24 Hours</button>
+                  <button class="seg-btn active" data-cbd-range="all" type="button">All Time</button>
+                </div>
+              </div>
+              <div class="srow">
+                <div class="cbd-checks">
+                  <label class="cbd-check"><input id="cbd-history" type="checkbox" checked /><span>Browsing History</span></label>
+                  <label class="cbd-check"><input id="cbd-cache" type="checkbox" checked /><span>HTTP Cache</span></label>
+                  <label class="cbd-check"><input id="cbd-cookies" type="checkbox" /><span>Cookies & Site Data</span></label>
+                </div>
+                <button id="btn-cbd-run" class="pill-btn danger" type="button">Clear Data</button>
+              </div>
+            </div>
+
+            <div class="ssection-title">Quick Actions</div>
+            <div class="scard">
+              <div class="srow">
+                <div>
+                  <div class="slabel">Local browsing history</div>
+                  <div class="sdesc" id="set-history-count">0 saved URLs stored locally</div>
+                </div>
+                <button id="set-clear-history" class="pill-btn">Clear History</button>
+              </div>
+              <div class="srow">
+                <div>
+                  <div class="slabel">Cache & active memory</div>
+                  <div class="sdesc">Clear HTTP disk cache across Spaces and sleep idle tabs</div>
+                </div>
+                <button id="set-clear-cache" class="pill-btn">Free RAM & Cache</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Spaces Tab -->
+          <div id="stab-spaces" class="stab-content hidden">
+            <div class="ssection-title">Spaces & Isolated Sessions</div>
+            <div id="spaces-manage-list" class="scard"></div>
+            <div class="scard">
+              <div class="srow">
+                <div>
+                  <div class="slabel">Create New Space</div>
+                  <div class="sdesc">Each Space keeps its own isolated cookies and logins</div>
+                </div>
+                <div class="s-inline">
+                  <input id="new-space-input" type="text" placeholder="Space name..." />
+                  <button id="new-space-btn" class="pill-btn primary-green">Add</button>
+                </div>
+              </div>
+              <div class="srow">
+                <div>
+                  <div class="slabel">Open external links in Little Enteng</div>
+                  <div class="sdesc">Preview external OS links in a mini floating window before moving to a Space</div>
+                </div>
+                <button id="set-little-enteng" class="switch-btn on" role="switch" aria-checked="true" type="button">
+                  <span class="switch-thumb"></span>
+                </button>
+              </div>
+            </div>
+
+            <div class="ssection-title">URL Space Routing Rules</div>
+            <div id="routing-rules-list" class="scard"></div>
+            <div class="scard">
+              <div class="srow">
+                <div>
+                  <div class="slabel">Add Routing Rule</div>
+                  <div class="sdesc">Wildcards like *jira*, *gitlab*, *youtube* route links into that Space</div>
+                </div>
+                <div class="s-inline">
+                  <input id="new-rule-pattern" type="text" placeholder="*pattern*" />
+                  <select id="new-rule-space" class="s-select"></select>
+                  <button id="new-rule-btn" class="pill-btn primary-green" type="button">Add</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Password Vault Tab -->
           <div id="stab-vault" class="stab-content hidden">
             <div id="vault-list-view">
               <div class="vault-toolbar">
                 <input id="vault-search" type="text" placeholder="Search passwords..." autocomplete="off" />
-                <button id="btn-vault-add" class="pill-btn">Add</button>
+                <button id="btn-vault-add" class="pill-btn primary-green">Add</button>
                 <button id="btn-import-csv" class="pill-btn">Import CSV</button>
               </div>
               <div id="vault-stats" class="sdesc" style="margin: 6px 2px">0 saved credentials · macOS Keychain</div>
@@ -194,7 +681,7 @@
 
             <div id="vault-detail-view" class="hidden">
               <div class="vault-detail-hdr">
-                <button id="vault-back" class="icon-btn" data-icon="chevron-left"></button>
+                <button id="vault-back" class="icon-btn" data-icon="chevron-left" data-size="15"></button>
                 <strong id="vault-detail-title">Password Detail</strong>
               </div>
               <div class="scard vault-form">
@@ -206,15 +693,16 @@
                   <span>Username</span>
                   <div class="vinput-row">
                     <input id="vd-username" type="text" placeholder="username or email" />
-                    <button id="vd-copy-user" class="icon-btn" title="Copy username" data-icon="copy"></button>
+                    <button id="vd-copy-user" class="icon-btn" title="Copy username" data-icon="copy" data-size="14"></button>
                   </div>
                 </label>
                 <label class="vfield">
                   <span>Password</span>
                   <div class="vinput-row">
                     <input id="vd-password" type="password" placeholder="••••••••" />
-                    <button id="vd-toggle-pass" class="icon-btn" title="Show / Hide" data-icon="eye"></button>
-                    <button id="vd-copy-pass" class="icon-btn" title="Copy password" data-icon="copy"></button>
+                    <button id="vd-generate" class="icon-btn" title="Generate Strong Password" data-icon="sparkles" data-size="14"></button>
+                    <button id="vd-toggle-pass" class="icon-btn" title="Show / Hide" data-icon="eye" data-size="14"></button>
+                    <button id="vd-copy-pass" class="icon-btn" title="Copy password" data-icon="copy" data-size="14"></button>
                   </div>
                 </label>
                 <label class="vfield">
@@ -222,7 +710,7 @@
                   <input id="vd-note" type="text" placeholder="Optional note..." />
                 </label>
                 <div class="vault-detail-actions">
-                  <button id="vd-save" class="pill-btn primary">Save</button>
+                  <button id="vd-save" class="pill-btn primary-green">Save</button>
                   <button id="vd-delete" class="pill-btn danger">Delete</button>
                 </div>
               </div>
@@ -230,16 +718,91 @@
             <div id="vault-status" class="import-status"></div>
           </div>
 
+          <!-- Sync & E2EE Tab (CR-12) -->
+          <div id="stab-sync" class="stab-content hidden">
+            <div class="ssection-title">Cross-Device Folder Sync</div>
+            <div class="scard">
+              <div class="srow">
+                <div>
+                  <div class="slabel">Sync Folder (iCloud Drive / Syncthing / Drive)</div>
+                  <div class="sdesc" id="sync-folder-label">Not configured (local-only)</div>
+                </div>
+                <div class="tb-group">
+                  <button id="btn-sync-pick" class="pill-btn primary-green" type="button">Choose Folder</button>
+                  <button id="btn-sync-clear" class="pill-btn hidden" type="button">Disconnect</button>
+                </div>
+              </div>
+              <div class="srow">
+                <div>
+                  <div class="slabel">Sync Status</div>
+                  <div class="sdesc" id="sync-status-desc">Device ID pending</div>
+                </div>
+                <button id="btn-sync-now" class="pill-btn" type="button">Sync Now</button>
+              </div>
+            </div>
+
+            <div class="ssection-title">End-to-End Encrypted Vault (vault.enc)</div>
+            <div class="scard">
+              <div class="srow">
+                <div>
+                  <div class="slabel">Encryption Status</div>
+                  <div class="sdesc" id="sync-vault-mode">Local macOS Keychain only</div>
+                </div>
+              </div>
+              <div class="srow" id="sync-master-row">
+                <div>
+                  <div class="slabel" id="sync-master-title">Enable Master Password (E2EE)</div>
+                  <div class="sdesc">Uses scrypt + AES-256-GCM; derived key is cached safely in local macOS Keychain</div>
+                </div>
+                <div class="s-inline">
+                  <input id="sync-master-pw" type="password" placeholder="Master password..." autocomplete="off" />
+                  <button id="btn-sync-master-action" class="pill-btn primary-green" type="button">Enable</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Migration Tab -->
+          <div id="stab-migration" class="stab-content hidden">
+            <div class="ssection-title">Detected Browsers</div>
+            <div id="import-sources" class="scard"></div>
+            <div class="ssection-title">Manual Import</div>
+            <div class="scard">
+              <div class="srow">
+                <div>
+                  <div class="slabel">Import Bookmarks HTML (Dia / Arc / Chrome)</div>
+                  <div class="sdesc">Export via dia://bookmarks -> Export Bookmarks, then import here</div>
+                </div>
+                <button id="btn-import-html" class="pill-btn">Import HTML...</button>
+              </div>
+            </div>
+            <div id="import-status" class="import-status"></div>
+          </div>
+
+          <!-- Shortcuts Tab -->
           <div id="stab-shortcuts" class="stab-content hidden">
             <div class="scard">
-              <div class="srow"><span>Command Bar / New Search</span><kbd>⌘T</kbd></div>
+              <div class="srow"><span>Command Bar / New Tab</span><kbd>⌘T</kbd></div>
+              <div class="srow"><span>New Window / Private</span><kbd>⌘N / ⌘⇧N</kbd></div>
               <div class="srow"><span>Toggle Sidebar</span><kbd>⌘S</kbd></div>
               <div class="srow"><span>Focus Address Bar</span><kbd>⌘L</kbd></div>
+              <div class="srow"><span>Reader Mode</span><kbd>⌘⌥R</kbd></div>
+              <div class="srow"><span>Downloads Manager</span><kbd>⌘⇧J</kbd></div>
+              <div class="srow"><span>Browsing History</span><kbd>⌘Y</kbd></div>
+              <div class="srow"><span>Quick Jump Favorites</span><kbd>⌘1 – ⌘8</kbd></div>
+              <div class="srow"><span>Jump to Last Today Tab</span><kbd>⌘9</kbd></div>
+              <div class="srow"><span>MRU Visual Tab Switcher</span><kbd>⌃Tab / ⌃⇧Tab</kbd></div>
+              <div class="srow"><span>Area Screenshot</span><kbd>⌘⇧X / ⌘⌥S</kbd></div>
+              <div class="srow"><span>Zoom In / Out / Reset</span><kbd>⌘+ / ⌘- / ⌘0</kbd></div>
+              <div class="srow"><span>DevTools</span><kbd>⌘⌥I</kbd></div>
+              <div class="srow"><span>Print / Export PDF</span><kbd>⌘P / ⌘⇧P</kbd></div>
+              <div class="srow"><span>Find in Page</span><kbd>⌘F</kbd></div>
               <div class="srow"><span>Copy Current URL</span><kbd>⌘⇧C</kbd></div>
               <div class="srow"><span>Sleep Idle Tabs</span><kbd>⌘⇧S</kbd></div>
-              <div class="srow"><span>Find in Page</span><kbd>⌘F</kbd></div>
-              <div class="srow"><span>Close / Reset Pinned Tab</span><kbd>⌘W</kbd></div>
-              <div class="srow"><span>Peek Link</span><kbd>Shift+Click</kbd></div>
+              <div class="srow"><span>Reopen Closed Tab</span><kbd>⌘⇧T</kbd></div>
+              <div class="srow"><span>Close / Reset Tab</span><kbd>⌘W</kbd></div>
+              <div class="srow"><span>Settings</span><kbd>⌘,</kbd></div>
+              <div class="srow"><span>Peek / Little Enteng</span><kbd>Shift+Click / ⌥Shift+Click</kbd></div>
             </div>
           </div>
         </div>
@@ -260,9 +823,9 @@
     <!-- Find in Page (Cmd+F) -->
     <div id="find-bar" class="find-bar hidden">
       <input id="find-input" type="text" placeholder="Find in page..." />
-      <button id="find-prev" class="icon-btn">↑</button>
-      <button id="find-next" class="icon-btn">↓</button>
-      <button id="find-close" class="icon-btn">×</button>
+      <button id="find-prev" class="icon-btn" data-icon="chevron-left" data-size="14"></button>
+      <button id="find-next" class="icon-btn" data-icon="chevron-right" data-size="14"></button>
+      <button id="find-close" class="icon-btn" data-icon="x" data-size="14"></button>
     </div>
 
     <!-- Split Dropzone (CR-08) -->
@@ -271,12 +834,12 @@
     <!-- Password Save Modal (CR-11) -->
     <div id="save-pass-banner" class="save-pass-modal hidden">
       <div class="save-pass-hdr">
-        <strong id="save-pass-host">Mau simpan password?</strong>
-        <button id="save-pass-no" class="icon-btn" data-icon="x"></button>
+        <strong id="save-pass-host">Save password?</strong>
+        <button id="save-pass-no" class="icon-btn" data-icon="x" data-size="14"></button>
       </div>
       <div class="save-pass-fields">
         <label class="vfield">
-          <span>Link</span>
+          <span>Site</span>
           <input id="sp-origin" type="text" placeholder="https://..." />
         </label>
         <label class="vfield">
@@ -287,13 +850,96 @@
           <span>Password</span>
           <div class="vinput-row">
             <input id="sp-password" type="password" />
-            <button id="sp-toggle-pass" class="icon-btn" title="Show / Hide" data-icon="eye"></button>
+            <button id="sp-toggle-pass" class="icon-btn" title="Show / Hide" data-icon="eye" data-size="14"></button>
           </div>
         </label>
       </div>
       <div class="save-pass-actions">
-        <button id="save-pass-skip" class="pill-btn">Lain kali</button>
-        <button id="save-pass-yes" class="pill-btn primary">Simpan</button>
+        <button id="save-pass-never" class="pill-btn" type="button">Never</button>
+        <button id="save-pass-skip" class="pill-btn" type="button">Not now</button>
+        <button id="save-pass-yes" class="pill-btn primary-green" type="button">Save</button>
+      </div>
+    </div>
+
+    <!-- Site Security & Certificate Popover (CR-01) -->
+    <div id="ssl-popover" class="ssl-popover hidden">
+      <div class="ssl-pop-hdr">
+        <span id="ssl-pop-icon" class="ssl-pop-icon"></span>
+        <div>
+          <div id="ssl-pop-title" class="slabel">Connection is secure</div>
+          <div id="ssl-pop-host" class="sdesc"></div>
+        </div>
+      </div>
+      <div id="ssl-pop-desc" class="ssl-pop-desc"></div>
+      <div id="ssl-pop-perms" class="ssl-pop-perms"></div>
+    </div>
+
+    <!-- Site Permission Request Popover (CR-01) -->
+    <div id="perm-popover" class="perm-popover hidden">
+      <div class="perm-pop-title" id="perm-pop-title"></div>
+      <label class="perm-remember">
+        <input id="perm-remember-chk" type="checkbox" checked />
+        <span>Remember for this site</span>
+      </label>
+      <div class="perm-pop-actions">
+        <button id="perm-block-btn" class="pill-btn" type="button">Block</button>
+        <button id="perm-allow-btn" class="pill-btn primary-green" type="button">Allow</button>
+      </div>
+    </div>
+
+    <!-- Full Downloads Manager Popover (CR-02) -->
+    <div id="downloads-drawer" class="downloads-drawer hidden">
+      <div class="dl-drawer-hdr">
+        <strong>Downloads</strong>
+        <div class="tb-group">
+          <button id="dl-clear-done" class="pill-btn" type="button">Clear completed</button>
+          <button id="dl-drawer-close" class="icon-btn" data-icon="x" data-size="14"></button>
+        </div>
+      </div>
+      <div id="downloads-list" class="downloads-list"></div>
+    </div>
+
+    <!-- Per-Site Page Boosts Popover (CR-19) -->
+    <div id="boosts-popover" class="boosts-popover hidden">
+      <div class="boosts-hdr">
+        <div>
+          <div class="slabel">Page Boosts</div>
+          <div id="boost-host" class="sdesc">example.com</div>
+        </div>
+        <button id="boost-reset-btn" class="pill-btn" type="button">Reset</button>
+      </div>
+      <div class="boosts-row">
+        <span class="slabel">Force Dark Filter</span>
+        <button id="boost-dark-switch" class="switch-btn" role="switch" aria-checked="false" type="button">
+          <span class="switch-thumb"></span>
+        </button>
+      </div>
+      <textarea id="boost-css-input" class="boost-css-input" placeholder="/* Custom CSS injected live for this site */" spellcheck="false"></textarea>
+    </div>
+
+    <!-- Area Screenshot Selection & Preview (CR-20) -->
+    <div id="screenshot-overlay" class="screenshot-overlay hidden">
+      <div id="screenshot-dims" class="screenshot-dims">Drag to select area (Esc to cancel)</div>
+      <div id="screenshot-box" class="screenshot-box hidden"></div>
+    </div>
+    <div id="screenshot-toast" class="screenshot-toast hidden">
+      <img id="screenshot-thumb" class="screenshot-thumb" alt="Screenshot preview" />
+      <div class="screenshot-toast-body">
+        <div class="slabel">Copied to Clipboard</div>
+        <div id="screenshot-meta" class="sdesc">Ready</div>
+        <div class="tb-group" style="margin-top:4px">
+          <button id="screenshot-save-btn" class="pill-btn primary-green" type="button">Save PNG</button>
+          <button id="screenshot-close-btn" class="pill-btn" type="button">Dismiss</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="bloat-toast" class="bloat-toast hidden">
+      <div class="bloat-toast-msg" id="bloat-toast-msg"></div>
+      <div class="bloat-toast-actions">
+        <button id="bloat-sleep-btn" class="pill-btn primary-green" type="button">Sleep Tab</button>
+        <button id="bloat-reload-btn" class="pill-btn" type="button">Reload</button>
+        <button id="bloat-ignore-btn" class="pill-btn" type="button">Ignore</button>
       </div>
     </div>
 

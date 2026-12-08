@@ -1,0 +1,134 @@
+import { WebContents, WebContentsView } from 'electron'
+import * as path from 'path'
+import { TabState } from '../shared/types'
+import { BrowserWindowController, VIEW_CORNER_RADIUS } from './browserTypes'
+import { applySiteBoostToWebContents, clearTrackedBoostKey } from './boostsHelper'
+import { handleExternalProtocol, isLikelyAuthPopup } from './contentTools'
+import { attachPageContextMenu } from './contextMenus'
+import { attachTabShortcutInterceptor } from './shortcutHandler'
+
+export function createTabWebContentsView (
+  bm: BrowserWindowController,
+  tab: TabState,
+  partition: string,
+  applySavedZoom: (wc: WebContents, rawUrl: string) => void
+): WebContentsView {
+  const sess = bm.services.sessionMgr.getSessionForPartition(partition)
+  const view = new WebContentsView({
+    webPreferences: {
+      session: sess,
+      preload: path.join(__dirname, '../preload/tabPreload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true
+    }
+  })
+
+  bm.views.set(tab.id, view)
+  view.setBorderRadius(VIEW_CORNER_RADIUS)
+  bm.win.contentView.addChildView(view)
+
+  const wc = view.webContents
+  wc.setBackgroundThrottling(true)
+  wc.setAudioMuted(tab.muted)
+  attachTabShortcutInterceptor(bm, wc)
+  attachPageContextMenu(bm, wc)
+
+  wc.on('will-navigate', (event, url) => {
+    if (!/^(https?|file|about|blob|data):/i.test(url)) {
+      event.preventDefault()
+      void handleExternalProtocol(url)
+    }
+  })
+
+  wc.setWindowOpenHandler(({ url, disposition }) => {
+    if (!/^(https?|file|about|blob|data):/i.test(url)) {
+      void handleExternalProtocol(url)
+      return { action: 'deny' }
+    }
+    if (disposition === 'new-window' || isLikelyAuthPopup(url)) {
+      return {
+        action: 'allow',
+        overrideBrowserWindowOptions: {
+          width: 520,
+          height: 680,
+          webPreferences: {
+            session: sess,
+            preload: path.join(__dirname, '../preload/tabPreload.js'),
+            contextIsolation: true,
+            nodeIntegration: false,
+            sandbox: true
+          }
+        }
+      }
+    }
+    bm.openTab(url, true)
+    return { action: 'deny' }
+  })
+
+  wc.on('did-start-loading', () => {
+    tab.loading = true
+    bm.emitStatePublic()
+  })
+  wc.on('did-stop-loading', () => {
+    tab.loading = false
+    tab.canGoBack = wc.navigationHistory.canGoBack()
+    tab.canGoForward = wc.navigationHistory.canGoForward()
+    applySavedZoom(wc, tab.url)
+    if (!bm.isPrivate) bm.services.history.recordVisit(tab.url, tab.title)
+    bm.persistAndEmit()
+  })
+  wc.on('did-navigate', (_e, url) => {
+    tab.url = url
+    tab.canGoBack = wc.navigationHistory.canGoBack()
+    tab.canGoForward = wc.navigationHistory.canGoForward()
+    tab.protectedReason = bm.getProtectedReason(tab)
+    applySavedZoom(wc, url)
+    void applySiteBoostToWebContents(wc, url, bm.services.shared.siteBoosts)
+    if (!bm.isPrivate) bm.services.history.recordVisit(url, tab.title)
+    bm.persistAndEmit()
+  })
+  wc.on('did-navigate-in-page', (_e, url) => {
+    tab.url = url
+    tab.canGoBack = wc.navigationHistory.canGoBack()
+    tab.canGoForward = wc.navigationHistory.canGoForward()
+    bm.persistAndEmit()
+  })
+  wc.on('page-title-updated', (_e, title) => {
+    if (title) {
+      tab.title = title
+      if (!bm.isPrivate) bm.services.history.recordVisit(tab.url, title)
+      bm.persistAndEmit()
+    }
+  })
+  wc.on('page-favicon-updated', (_e, favicons) => {
+    if (favicons.length > 0) {
+      tab.favicon = favicons[0]
+      if (tab.sourceId) {
+        const fav = bm.services.shared.favorites.find((f) => f.id === tab.sourceId)
+        if (fav) fav.favicon = favicons[0]
+        for (const fld of bm.services.shared.folders) {
+          const item = fld.items.find((i) => i.id === tab.sourceId)
+          if (item) item.favicon = favicons[0]
+        }
+      }
+      bm.emitStatePublic()
+    }
+  })
+  wc.on('audio-state-changed', (e) => {
+    tab.audible = e.audible
+    tab.protectedReason = bm.getProtectedReason(tab)
+    bm.emitStatePublic()
+  })
+  wc.on('did-finish-load', () => {
+    applySavedZoom(wc, tab.url)
+    void applySiteBoostToWebContents(wc, tab.url, bm.services.shared.siteBoosts)
+    if (tab.scrollY > 0) void wc.executeJavaScript(`window.scrollTo(0, ${Math.round(tab.scrollY)});`).catch(() => {})
+  })
+  wc.on('destroyed', () => clearTrackedBoostKey(wc.id))
+
+  tab.sleeping = false
+  tab.loading = true
+  void wc.loadURL(tab.url)
+  return view
+}

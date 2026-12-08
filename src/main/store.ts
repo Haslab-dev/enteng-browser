@@ -1,7 +1,18 @@
 import { app } from 'electron'
 import * as fs from 'fs'
 import * as path from 'path'
-import { BookmarkFolder, BrowserSettings, ShortcutItem, Space, TabState } from '../shared/types'
+import {
+  BookmarkFolder,
+  BrowserSettings,
+  DownloadStatus,
+  PermissionDecision,
+  ShortcutItem,
+  SiteBoostRule,
+  Space,
+  TabState,
+  UrlRoutingRule,
+  WorkspacePreset
+} from '../shared/types'
 
 export interface PersistedData {
   spaces: Space[]
@@ -11,7 +22,13 @@ export interface PersistedData {
   tabs: TabState[]
   activeTabId: string | null
   settings: BrowserSettings
+  routingRules?: UrlRoutingRule[]
+  siteBoosts?: Record<string, SiteBoostRule>
+  presets?: WorkspacePreset[]
   zoomLevels?: Record<string, number>
+  permissions?: Record<string, Record<string, PermissionDecision>>
+  neverSaveOrigins?: string[]
+  downloads?: DownloadStatus[]
 }
 
 const DEFAULT_DATA: PersistedData = {
@@ -55,12 +72,29 @@ const DEFAULT_DATA: PersistedData = {
   activeTabId: null,
   settings: {
     sidebarVisible: true,
-    sidebarWidth: 248,
+    sidebarWidth: 252,
+    tabLayout: 'sidebar',
+    extendTint: true,
     autoSleepMinutes: 3,
+    maxActiveTabs: 5,
     archiveHours: 24,
     adblockEnabled: true,
-    searchEngineUrl: 'https://www.google.com/search?q='
-  }
+    autoPipEnabled: true,
+    searchEngineUrl: 'https://www.google.com/search?q=',
+    openExternalInLittleEnteng: true,
+    bloatThresholdMB: 650
+  },
+  routingRules: [
+    { id: 'rule-jira', pattern: '*jira*', spaceId: 'work' },
+    { id: 'rule-gitlab', pattern: '*gitlab*', spaceId: 'work' },
+    { id: 'rule-yt', pattern: '*youtube*', spaceId: 'personal' },
+    { id: 'rule-ig', pattern: '*instagram*', spaceId: 'personal' }
+  ],
+  siteBoosts: {},
+  presets: [],
+  permissions: {},
+  neverSaveOrigins: [],
+  downloads: []
 }
 
 export class StateStore {
@@ -107,7 +141,20 @@ export class StateStore {
           ...DEFAULT_DATA.settings,
           ...(parsed.settings || {})
         },
-        zoomLevels: parsed.zoomLevels && typeof parsed.zoomLevels === 'object' ? parsed.zoomLevels : {}
+        routingRules: Array.isArray(parsed.routingRules)
+          ? parsed.routingRules
+          : structuredClone(DEFAULT_DATA.routingRules),
+        siteBoosts: parsed.siteBoosts && typeof parsed.siteBoosts === 'object' ? parsed.siteBoosts : {},
+        presets: Array.isArray(parsed.presets) ? parsed.presets : [],
+        zoomLevels: parsed.zoomLevels && typeof parsed.zoomLevels === 'object' ? parsed.zoomLevels : {},
+        permissions: parsed.permissions && typeof parsed.permissions === 'object' ? parsed.permissions : {},
+        neverSaveOrigins: Array.isArray(parsed.neverSaveOrigins) ? parsed.neverSaveOrigins : [],
+        downloads: Array.isArray(parsed.downloads)
+          ? parsed.downloads.slice(0, 50).map((d) => ({
+              ...d,
+              state: d.state === 'progressing' ? 'interrupted' : d.state
+            }))
+          : []
       }
     } catch (err) {
       console.warn('[store] failed to load state, using defaults:', err)

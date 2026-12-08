@@ -85,6 +85,40 @@ export class HistoryStore {
     return this.entries.size
   }
 
+  entriesSince (sinceMs: number): HistoryEntry[] {
+    return Array.from(this.entries.values()).filter((e) => e.lastVisited > sinceMs)
+  }
+
+  deleteEntry (url: string): boolean {
+    const deleted = this.entries.delete(url)
+    if (deleted) {
+      this.scheduleSave()
+    }
+    return deleted
+  }
+
+  clearAll (): void {
+    this.entries.clear()
+    this.saveNow()
+  }
+
+  clearSince (sinceMs: number): number {
+    if (sinceMs <= 0) {
+      const count = this.entries.size
+      this.clearAll()
+      return count
+    }
+    let removed = 0
+    for (const [url, entry] of this.entries.entries()) {
+      if (entry.lastVisited >= sinceMs) {
+        this.entries.delete(url)
+        removed++
+      }
+    }
+    if (removed > 0) this.saveNow()
+    return removed
+  }
+
   private trimIfNeeded (): void {
     if (this.entries.size <= MAX_HISTORY_ITEMS) return
     const sorted = Array.from(this.entries.values()).sort((a, b) => b.lastVisited - a.lastVisited)

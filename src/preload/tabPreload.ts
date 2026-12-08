@@ -1,5 +1,89 @@
-import { ipcRenderer } from 'electron'
+import { ipcRenderer, webFrame } from 'electron'
 import { CredentialPromptItem } from '../shared/types'
+
+// 0. Main-world browser identity alignment (consistent Sec-CH-UA / userAgentData / Google Sign-In compatibility)
+try {
+  const host = window.location.hostname.toLowerCase()
+  const isGoogleAuth = host === 'accounts.google.com' || host === 'accounts.youtube.com'
+  const fullVer = process.versions.chrome || '136.0.0.0'
+  const majorVer = fullVer.split('.')[0] || '136'
+  const firefoxAuthUA =
+    'Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:136.0) Gecko/20100101 Firefox/136.0'
+
+  const shim = isGoogleAuth
+    ? `(() => {
+      try {
+        Object.defineProperty(Navigator.prototype, 'userAgent', { get: () => ${JSON.stringify(firefoxAuthUA)}, configurable: true });
+        Object.defineProperty(Navigator.prototype, 'appVersion', { get: () => '5.0 (Macintosh)', configurable: true });
+        Object.defineProperty(Navigator.prototype, 'vendor', { get: () => '', configurable: true });
+        Object.defineProperty(Navigator.prototype, 'userAgentData', { get: () => undefined, configurable: true });
+        Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false, configurable: true });
+        try { delete window.chrome; } catch {}
+        Object.defineProperty(window, 'chrome', { get: () => undefined, configurable: true });
+      } catch {}
+    })();`
+    : `(() => {
+      try {
+        const brands = [
+          { brand: 'Chromium', version: ${JSON.stringify(majorVer)} },
+          { brand: 'Google Chrome', version: ${JSON.stringify(majorVer)} },
+          { brand: 'Not_A Brand', version: '24' }
+        ];
+        const fullVersionList = [
+          { brand: 'Chromium', version: ${JSON.stringify(fullVer)} },
+          { brand: 'Google Chrome', version: ${JSON.stringify(fullVer)} },
+          { brand: 'Not_A Brand', version: '24.0.0.0' }
+        ];
+        const uaData = {
+          brands,
+          mobile: false,
+          platform: 'macOS',
+          getHighEntropyValues: async (hints) => {
+            const res = { brands, mobile: false, platform: 'macOS' };
+            if (Array.isArray(hints)) {
+              if (hints.includes('architecture')) res.architecture = 'arm';
+              if (hints.includes('bitness')) res.bitness = '64';
+              if (hints.includes('fullVersionList')) res.fullVersionList = fullVersionList;
+              if (hints.includes('model')) res.model = '';
+              if (hints.includes('platformVersion')) res.platformVersion = '15.0.0';
+              if (hints.includes('uaFullVersion')) res.uaFullVersion = ${JSON.stringify(fullVer)};
+              if (hints.includes('wow64')) res.wow64 = false;
+            }
+            return res;
+          },
+          toJSON: () => ({ brands, mobile: false, platform: 'macOS' })
+        };
+        Object.defineProperty(Navigator.prototype, 'userAgentData', { get: () => uaData, configurable: true });
+        Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false, configurable: true });
+        if (!window.chrome) window.chrome = {};
+        if (!window.chrome.runtime) {
+          window.chrome.runtime = { OnInstalledReason: {}, OnRestartRequiredReason: {}, PlatformArch: {}, PlatformOs: {}, RequestUpdateCheckStatus: {} };
+        }
+        if (!window.chrome.app) window.chrome.app = { isInstalled: false };
+        if (!window.chrome.csi) window.chrome.csi = () => ({});
+        if (!window.chrome.loadTimes) window.chrome.loadTimes = () => ({});
+      } catch {}
+    })();`
+  void webFrame.executeJavaScript(shim)
+} catch {
+  // ignore in restricted frames
+}
+
+// 0b. Left-edge hover detection so collapsed sidebar auto-opens smoothly
+let lastEdgePing = 0
+window.addEventListener(
+  'mousemove',
+  (e) => {
+    if (e.clientX <= 8) {
+      const now = Date.now()
+      if (now - lastEdgePing > 120) {
+        lastEdgePing = now
+        ipcRenderer.send('tab:leftEdgeHover')
+      }
+    }
+  },
+  { passive: true }
+)
 
 // 1. Scroll position tracking for seamless sleep/wake restore
 let lastSent = 0
@@ -25,7 +109,7 @@ window.addEventListener(
   { passive: true }
 )
 
-// 2. Peek (Shift+Click on any link)
+// 2. Peek (Shift+Click) & Little Enteng (Shift+Alt+Click)
 document.addEventListener(
   'click',
   (e) => {
@@ -35,7 +119,7 @@ document.addEventListener(
     if (anchor && anchor.href && /^https?:\/\//i.test(anchor.href)) {
       e.preventDefault()
       e.stopPropagation()
-      ipcRenderer.send('tab:peek', anchor.href)
+      ipcRenderer.send(e.altKey ? 'tab:littleEnteng' : 'tab:peek', anchor.href)
     }
   },
   true
@@ -76,6 +160,15 @@ function setReactSafeValue (input: HTMLInputElement, val: string) {
   input.dispatchEvent(new Event('change', { bubbles: true }))
 }
 
+function generateStrongPassword (length = 18): string {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%^&*-_'
+  const buf = new Uint32Array(length)
+  crypto.getRandomValues(buf)
+  let out = ''
+  for (let i = 0; i < length; i++) out += chars[buf[i] % chars.length]
+  return out
+}
+
 document.addEventListener(
   'focusin',
   async (e) => {
@@ -90,7 +183,12 @@ document.addEventListener(
     if (!isPass && !isUser) return
 
     const creds = (await ipcRenderer.invoke('vault:getForPage')) as CredentialPromptItem[]
-    if (!creds || creds.length === 0) return
+    const isSignupField =
+      isPass &&
+      (input.autocomplete === 'new-password' ||
+        creds.length === 0 ||
+        /register|signup|create|new/i.test(input.name || input.id || ''))
+    if ((!creds || creds.length === 0) && !isSignupField) return
 
     removeAutofillBox()
     const rect = input.getBoundingClientRect()
@@ -108,7 +206,7 @@ document.addEventListener(
       font-family: -apple-system, BlinkMacSystemFont, sans-serif;
       font-size: 12px;
       padding: 4px;
-      min-width: 200px;
+      min-width: 210px;
     `
 
     for (const c of creds) {
@@ -132,6 +230,26 @@ document.addEventListener(
         removeAutofillBox()
       }
       box.appendChild(btn)
+    }
+
+    if (isSignupField) {
+      const genBtn = document.createElement('button')
+      genBtn.type = 'button'
+      genBtn.textContent = '✨ Generate Strong Password'
+      genBtn.style.cssText = `
+        display: block; width: 100%; text-align: left;
+        background: transparent; color: #34d399; border: none;
+        padding: 6px 10px; border-radius: 6px; cursor: pointer; font-weight: 500;
+      `
+      genBtn.onmousedown = (ev) => {
+        ev.preventDefault()
+        const pw = generateStrongPassword(18)
+        const form = input.closest('form')
+        const passFields = form ? Array.from(form.querySelectorAll<HTMLInputElement>('input[type="password"]')) : [input]
+        for (const pf of passFields) setReactSafeValue(pf, pw)
+        removeAutofillBox()
+      }
+      box.appendChild(genBtn)
     }
 
     document.body.appendChild(box)

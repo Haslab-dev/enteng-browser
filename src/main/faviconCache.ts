@@ -6,6 +6,7 @@ import { ShortcutItem } from '../shared/types'
 
 export class FaviconCache {
   private cacheDir: string
+  private memCache = new Map<string, string>()
   private inFlight = new Set<string>()
 
   constructor () {
@@ -16,12 +17,17 @@ export class FaviconCache {
   getCachedDataUrl (rawUrl: string): string | undefined {
     const host = hostFromUrl(rawUrl)
     if (!host) return undefined
+    const memoized = this.memCache.get(host)
+    if (memoized) return memoized
+
     const file = path.join(this.cacheDir, `${sanitizeHost(host)}.png`)
     if (fs.existsSync(file)) {
       try {
         const buf = fs.readFileSync(file)
         if (buf.length > 0) {
-          return `data:image/png;base64,${buf.toString('base64')}`
+          const dataUrl = `data:image/png;base64,${buf.toString('base64')}`
+          this.memCache.set(host, dataUrl)
+          return dataUrl
         }
       } catch {
         // ignore
@@ -32,8 +38,16 @@ export class FaviconCache {
 
   async prefetchShortcuts (items: ShortcutItem[], onUpdated: () => void): Promise<void> {
     let changed = false
+    const toFetch: Array<{ item: ShortcutItem; host: string }> = []
+
     for (const item of items) {
-      if (item.favicon && item.favicon.startsWith('data:')) continue
+      if (item.favicon && item.favicon.startsWith('data:')) {
+        const host = hostFromUrl(item.url)
+        if (host && !this.memCache.has(host)) {
+          this.memCache.set(host, item.favicon)
+        }
+        continue
+      }
       const cached = this.getCachedDataUrl(item.url)
       if (cached) {
         item.favicon = cached
@@ -43,24 +57,38 @@ export class FaviconCache {
       const host = hostFromUrl(item.url)
       if (!host || this.inFlight.has(host)) continue
       this.inFlight.add(host)
+      toFetch.push({ item, host })
+    }
 
-      try {
-        const res = await fetch(`https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=64`)
-        if (res.ok) {
-          const arr = new Uint8Array(await res.arrayBuffer())
-          if (arr.byteLength > 100) {
-            const file = path.join(this.cacheDir, `${sanitizeHost(host)}.png`)
-            fs.writeFileSync(file, arr)
-            item.favicon = `data:image/png;base64,${Buffer.from(arr).toString('base64')}`
-            changed = true
+    const CONCURRENCY = 4
+    let cursor = 0
+    const worker = async () => {
+      while (cursor < toFetch.length) {
+        const current = toFetch[cursor++]
+        if (!current) break
+        const { item, host } = current
+        try {
+          const res = await fetch(`https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=64`)
+          if (res.ok) {
+            const arr = new Uint8Array(await res.arrayBuffer())
+            if (arr.byteLength > 100) {
+              const file = path.join(this.cacheDir, `${sanitizeHost(host)}.png`)
+              await fs.promises.writeFile(file, arr)
+              const dataUrl = `data:image/png;base64,${Buffer.from(arr).toString('base64')}`
+              this.memCache.set(host, dataUrl)
+              item.favicon = dataUrl
+              changed = true
+            }
           }
+        } catch {
+          // ignore network errors
+        } finally {
+          this.inFlight.delete(host)
         }
-      } catch {
-        // ignore network errors
-      } finally {
-        this.inFlight.delete(host)
       }
     }
+
+    await Promise.all(Array.from({ length: Math.min(CONCURRENCY, toFetch.length) }, () => worker()))
     if (changed) onUpdated()
   }
 }

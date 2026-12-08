@@ -1,32 +1,110 @@
 import { app, desktopCapturer, session, Session } from 'electron'
-import { DownloadStatus } from '../shared/types'
+import { URL } from 'url'
+import { DownloadStatus, PermissionDecision } from '../shared/types'
 import { AdblockManager } from './adblocker'
 
-const ALLOWED_PERMISSIONS = new Set([
-  'media',
-  'microphone',
-  'camera',
-  'audioCapture',
-  'speaker-selection',
-  'geolocation',
+const PASSIVE_PERMISSIONS = new Set([
   'mediaKeySystem',
-  'display-capture',
-  'notifications',
-  'clipboard-read',
-  'clipboard-sanitized-write',
+  'speaker-selection',
   'fullscreen',
   'pointerLock',
   'idle-detection'
 ])
 
+const PROMPTED_PERMISSIONS = new Set([
+  'media',
+  'microphone',
+  'camera',
+  'audioCapture',
+  'geolocation',
+  'notifications',
+  'clipboard-read',
+  'clipboard-sanitized-write',
+  'display-capture'
+])
+
+export function normalizePermissionKey (permission: string, details?: { mediaTypes?: Array<'video' | 'audio'> }): string {
+  if (permission === 'media') {
+    const types = details?.mediaTypes || []
+    if (types.includes('video') && types.includes('audio')) return 'camera+mic'
+    if (types.includes('video')) return 'camera'
+    if (types.includes('audio')) return 'microphone'
+    return 'media'
+  }
+  if (permission === 'audioCapture' || permission === 'microphone') return 'microphone'
+  if (permission === 'camera') return 'camera'
+  if (permission === 'clipboard-read' || permission === 'clipboard-sanitized-write') return 'clipboard'
+  return permission
+}
+
+export function permissionHumanLabel (permKey: string): string {
+  const labels: Record<string, string> = {
+    'camera+mic': 'Camera & Microphone',
+    camera: 'Camera',
+    microphone: 'Microphone',
+    media: 'Camera & Microphone',
+    geolocation: 'Location',
+    notifications: 'Notifications',
+    clipboard: 'Clipboard',
+    'display-capture': 'Screen Sharing'
+  }
+  return labels[permKey] || permKey
+}
+
+export interface SessionCallbacks {
+  onDownloadLifecycle: (dl: DownloadStatus) => void
+  onDownloadProgress: (dl: DownloadStatus) => void
+  getSavedPermission: (origin: string, permKey: string) => PermissionDecision | undefined
+  onPermissionRequest: (
+    origin: string,
+    permKey: string,
+    webContentsId: number,
+    callback: (allow: boolean) => void
+  ) => void
+}
+
 export class SessionManager {
   private configured = new Set<string>()
   private adblocker: AdblockManager
-  private onDownloadUpdate: (dl: DownloadStatus) => void
+  private callbacks: SessionCallbacks
+  private activeDownloadItems = new Map<string, Electron.DownloadItem>()
 
-  constructor (adblocker: AdblockManager, onDownloadUpdate: (dl: DownloadStatus) => void) {
+  constructor (adblocker: AdblockManager, callbacks: SessionCallbacks) {
     this.adblocker = adblocker
-    this.onDownloadUpdate = onDownloadUpdate
+    this.callbacks = callbacks
+  }
+
+  pauseDownload (id: string): boolean {
+    const item = this.activeDownloadItems.get(id)
+    if (!item || item.isPaused()) return false
+    item.pause()
+    return true
+  }
+
+  resumeDownload (id: string): boolean {
+    const item = this.activeDownloadItems.get(id)
+    if (!item || !item.isPaused() || !item.canResume()) return false
+    item.resume()
+    return true
+  }
+
+  cancelDownload (id: string): boolean {
+    const item = this.activeDownloadItems.get(id)
+    if (!item) return false
+    item.cancel()
+    return true
+  }
+
+  async clearSessionData (partition: string, opts: { cache: boolean; cookies: boolean }): Promise<void> {
+    const sess = this.getSessionForPartition(partition)
+    if (opts.cache) {
+      await sess.clearCache()
+    }
+    if (opts.cookies) {
+      await sess.clearStorageData({
+        storages: ['cookies', 'localstorage', 'indexdb', 'serviceworkers', 'cachestorage']
+      })
+    }
   }
 
   getSessionForPartition (partition: string): Session {
@@ -36,26 +114,40 @@ export class SessionManager {
     }
     this.configured.add(partition)
 
-    // CR-01: Sanitize User-Agent & Sec-CH-UA Client Hints so Google Login, Teams, and SSO see pure Chrome
+    // CR-01: Sanitize User-Agent & Sec-CH-UA Client Hints
     const chromeVer = process.versions.chrome || '136.0.0.0'
     const majorVer = chromeVer.split('.')[0] || '136'
     const cleanUA =
       app.userAgentFallback ||
       `Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${chromeVer} Safari/537.36`
-    sess.setUserAgent(cleanUA)
+    const firefoxAuthUA =
+      'Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:136.0) Gecko/20100101 Firefox/136.0'
 
     sess.webRequest.onBeforeSendHeaders((details, callback) => {
       const headers = { ...details.requestHeaders }
-      headers['User-Agent'] = cleanUA
-      if (headers['Sec-CH-UA'] || headers['sec-ch-ua']) {
-        const ch = `"Google Chrome";v="${majorVer}", "Chromium";v="${majorVer}", "Not_A Brand";v="24"`
-        delete headers['sec-ch-ua']
-        headers['Sec-CH-UA'] = ch
+      let isGoogleAuth = false
+      try {
+        const host = new URL(details.url).hostname.toLowerCase()
+        isGoogleAuth = host === 'accounts.google.com' || host === 'accounts.youtube.com'
+      } catch {
+        // ignore invalid URLs
       }
-      if (headers['Sec-CH-UA-Full-Version-List'] || headers['sec-ch-ua-full-version-list']) {
-        const chFull = `"Google Chrome";v="${chromeVer}", "Chromium";v="${chromeVer}", "Not_A Brand";v="24.0.0.0"`
-        delete headers['sec-ch-ua-full-version-list']
-        headers['Sec-CH-UA-Full-Version-List'] = chFull
+
+      for (const k of Object.keys(headers)) {
+        const lower = k.toLowerCase()
+        if (lower === 'user-agent' || lower.startsWith('sec-ch-ua')) {
+          delete headers[k]
+        }
+      }
+
+      if (isGoogleAuth) {
+        headers['User-Agent'] = firefoxAuthUA
+      } else {
+        headers['User-Agent'] = cleanUA
+        headers['Sec-CH-UA'] = `"Chromium";v="${majorVer}", "Google Chrome";v="${majorVer}", "Not_A Brand";v="24"`
+        headers['Sec-CH-UA-Mobile'] = '?0'
+        headers['Sec-CH-UA-Platform'] = '"macOS"'
+        headers['Sec-CH-UA-Full-Version-List'] = `"Chromium";v="${chromeVer}", "Google Chrome";v="${chromeVer}", "Not_A Brand";v="24.0.0.0"`
       }
       callback({ requestHeaders: headers })
     })
@@ -63,16 +155,45 @@ export class SessionManager {
     // Ad & tracker blocking per Space session
     this.adblocker.attachSession(sess)
 
-    // Work-ready permissions (Google Meet, Microsoft Teams, Workspace)
-    sess.setPermissionCheckHandler((_webContents, permission) => {
-      return ALLOWED_PERMISSIONS.has(permission)
+    // Prompted site permissions (no silent auto-allow for sensitive capabilities)
+    sess.setPermissionCheckHandler((_webContents, permission, requestingOrigin, details) => {
+      if (PASSIVE_PERMISSIONS.has(permission)) return true
+      if (!PROMPTED_PERMISSIONS.has(permission)) return false
+      const origin = originFromRaw(requestingOrigin)
+      if (!origin) return false
+      const key = normalizePermissionKey(permission, details as { mediaTypes?: Array<'video' | 'audio'> })
+      return this.callbacks.getSavedPermission(origin, key) === 'allow'
     })
 
-    sess.setPermissionRequestHandler((_webContents, permission, callback) => {
-      callback(ALLOWED_PERMISSIONS.has(permission))
+    sess.setPermissionRequestHandler((webContents, permission, callback, details) => {
+      if (PASSIVE_PERMISSIONS.has(permission)) {
+        callback(true)
+        return
+      }
+      if (!PROMPTED_PERMISSIONS.has(permission)) {
+        callback(false)
+        return
+      }
+      const rawUrl = (details as { requestingUrl?: string })?.requestingUrl || webContents.getURL()
+      const origin = originFromRaw(rawUrl)
+      if (!origin) {
+        callback(false)
+        return
+      }
+      const key = normalizePermissionKey(permission, details as { mediaTypes?: Array<'video' | 'audio'> })
+      const saved = this.callbacks.getSavedPermission(origin, key)
+      if (saved === 'allow') {
+        callback(true)
+        return
+      }
+      if (saved === 'block') {
+        callback(false)
+        return
+      }
+      this.callbacks.onPermissionRequest(origin, key, webContents.id, callback)
     })
 
-    // Screen sharing with macOS system picker when available, falling back to primary screen
+    // Screen sharing with macOS system picker when available
     sess.setDisplayMediaRequestHandler(async (_request, callback) => {
       try {
         const sources = await desktopCapturer.getSources({ types: ['screen', 'window'] })
@@ -86,31 +207,61 @@ export class SessionManager {
       callback({})
     }, { useSystemPicker: true })
 
-    // Download manager hook (CR-10: includes savePath for Show in Finder / Open)
+    // Download manager hook (250ms throttled progress updates, no full-state churn)
     sess.on('will-download', (_event, item) => {
       const id = `dl-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
-      const emit = (state: DownloadStatus['state']) => {
-        this.onDownloadUpdate({
-          id,
-          filename: item.getFilename(),
-          savePath: item.getSavePath(),
-          receivedBytes: item.getReceivedBytes(),
-          totalBytes: item.getTotalBytes(),
-          state
-        })
-      }
+      const startedAt = Date.now()
+      this.activeDownloadItems.set(id, item)
 
-      emit('progressing')
-      item.on('updated', (_e, state) => {
-        emit(state === 'interrupted' ? 'interrupted' : 'progressing')
+      const buildPayload = (state: DownloadStatus['state']): DownloadStatus => ({
+        id,
+        filename: item.getFilename(),
+        url: item.getURL(),
+        savePath: item.getSavePath(),
+        receivedBytes: item.getReceivedBytes(),
+        totalBytes: item.getTotalBytes(),
+        startedAt,
+        paused: item.isPaused(),
+        state
       })
+
+      this.callbacks.onDownloadLifecycle(buildPayload('progressing'))
+
+      let lastProgressEmit = 0
+      let lastPaused = item.isPaused()
+      item.on('updated', (_e, state) => {
+        const paused = item.isPaused()
+        const payload = buildPayload(state === 'interrupted' ? 'interrupted' : 'progressing')
+        if (paused !== lastPaused) {
+          lastPaused = paused
+          this.callbacks.onDownloadLifecycle(payload)
+          return
+        }
+        const now = Date.now()
+        if (now - lastProgressEmit >= 250) {
+          lastProgressEmit = now
+          this.callbacks.onDownloadProgress(payload)
+        }
+      })
+
       item.once('done', (_e, state) => {
-        if (state === 'completed') emit('completed')
-        else if (state === 'cancelled') emit('cancelled')
-        else emit('interrupted')
+        this.activeDownloadItems.delete(id)
+        const finalState: DownloadStatus['state'] =
+          state === 'completed' ? 'completed' : state === 'cancelled' ? 'cancelled' : 'interrupted'
+        this.callbacks.onDownloadLifecycle(buildPayload(finalState))
       })
     })
 
     return sess
+  }
+}
+
+function originFromRaw (rawUrl: string): string | null {
+  try {
+    const u = new URL(rawUrl)
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') return null
+    return u.origin.toLowerCase()
+  } catch {
+    return null
   }
 }
