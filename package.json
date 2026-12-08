@@ -1,9 +1,22 @@
 {
-  "name": "enteng-browser",
-  "productName": "Enteng Browser",
+  "name": "enteng",
+  "productName": "Enteng",
   "version": "0.1.0",
   "description": "Lightweight Arc/Dia-inspired browser with aggressive memory management",
   "main": "dist/main/index.js",
+  "build": {
+    "appId": "com.lutfihaslab.enteng",
+    "productName": "Enteng",
+    "mac": {
+      "icon": "assets/icon.icns",
+      "category": "public.app-category.productivity",
+      "extendInfo": {
+        "NSCameraUsageDescription": "Enteng uses your camera for video calls and websites you allow.",
+        "NSMicrophoneUsageDescription": "Enteng uses your microphone for voice/video calls and websites you allow.",
+        "NSLocationWhenInUseUsageDescription": "Enteng shares your location only with websites you allow."
+      }
+    }
+  },
   "scripts": {
     "build:main": "tsc -p tsconfig.json",
     "build:ui": "bun build src/renderer/app.ts --outdir dist/renderer --target browser",

@@ -1,9 +1,11 @@
-import { app, BaseWindow, Menu, MenuItemConstructorOptions, WebContentsView } from 'electron'
+import { app, BaseWindow, Menu, MenuItemConstructorOptions, nativeImage, WebContentsView } from 'electron'
+import * as fs from 'fs'
 import * as path from 'path'
 import { AdblockManager } from './adblocker'
 import { StateStore } from './store'
 import { BrowserManager } from './viewManager'
 
+app.setName('Enteng')
 // Share renderer processes across same-site tabs to reduce RAM footprint on 8 GB Macs
 app.commandLine.appendSwitch('process-per-site')
 
@@ -16,6 +18,12 @@ async function createMainWindow (): Promise<void> {
   const adblocker = new AdblockManager()
   void adblocker.init(initialData.settings.adblockEnabled)
 
+  const iconPath = path.resolve(__dirname, '../../assets/icon.png')
+  const hasIcon = fs.existsSync(iconPath)
+  if (process.platform === 'darwin' && hasIcon && app.dock) {
+    app.dock.setIcon(nativeImage.createFromPath(iconPath))
+  }
+
   mainWindow = new BaseWindow({
     width: 1320,
     height: 840,
@@ -24,7 +32,8 @@ async function createMainWindow (): Promise<void> {
     titleBarStyle: 'hiddenInset',
     trafficLightPosition: { x: 14, y: 12 },
     backgroundColor: '#1E1F23',
-    title: 'Enteng Browser'
+    title: 'Enteng',
+    ...(hasIcon ? { icon: iconPath } : {})
   })
 
   const uiView = new WebContentsView({

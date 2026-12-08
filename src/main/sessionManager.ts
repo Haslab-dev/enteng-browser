@@ -4,6 +4,11 @@ import { AdblockManager } from './adblocker'
 
 const ALLOWED_PERMISSIONS = new Set([
   'media',
+  'microphone',
+  'camera',
+  'audioCapture',
+  'speaker-selection',
+  'geolocation',
   'mediaKeySystem',
   'display-capture',
   'notifications',
