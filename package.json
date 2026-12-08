@@ -5,11 +5,22 @@
   "description": "Lightweight Arc/Dia-inspired browser with aggressive memory management",
   "main": "dist/main/index.js",
   "build": {
-    "appId": "com.lutfihaslab.enteng",
+    "appId": "com.hasdev.enteng",
     "productName": "Enteng",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "assets/**/*",
+      "src/renderer/index.html",
+      "src/renderer/styles.css",
+      "package.json"
+    ],
     "mac": {
       "icon": "assets/icon.icns",
       "category": "public.app-category.productivity",
+      "identity": null,
       "extendInfo": {
         "NSCameraUsageDescription": "Enteng uses your camera for video calls and websites you allow.",
         "NSMicrophoneUsageDescription": "Enteng uses your microphone for voice/video calls and websites you allow.",
@@ -27,7 +38,9 @@
     "build:main": "tsc -p tsconfig.json",
     "build:ui": "bun build src/renderer/app.ts --outdir dist/renderer --target browser",
     "build": "bun run build:main && bun run build:ui",
-    "build:mac": "bun run build && npx electron-builder --mac dmg",
+    "pack:mac": "bun run build && ./node_modules/.bin/electron-builder --mac dir",
+    "build:mac": "bun run build && ./node_modules/.bin/electron-builder --mac dmg",
+    "install:mac": "bash scripts/install-mac.sh",
     "start": "bun run build && electron .",
     "dev": "bun run build && electron . --dev",
     "typecheck": "tsc --noEmit"
@@ -38,6 +51,7 @@
   "devDependencies": {
     "@types/node": "^22.10.0",
     "electron": "45.3.2",
+    "electron-builder": "^26.18.0",
     "typescript": "^5.7.2"
   },
   "trustedDependencies": [
