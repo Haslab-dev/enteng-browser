@@ -119,6 +119,17 @@ export class BrowserManager {
     this.closePeek()
     this.store.saveNow(this.snapshotForPersist())
     this.history.saveNow()
+    for (const ch of [
+      'browser:getState',
+      'history:search',
+      'import:detect',
+      'import:run',
+      'vault:importCSV',
+      'vault:getForPage'
+    ]) {
+      ipcMain.removeHandler(ch)
+    }
+    ipcMain.removeAllListeners()
     for (const view of this.views.values()) {
       try {
         view.webContents.close()
@@ -574,7 +585,7 @@ export class BrowserManager {
         name: 'Bookmarks',
         spaceId: this.activeSpaceId,
         expanded: true,
-        icon: '📁',
+        icon: 'folder',
         color: '#60A5FA',
         items: []
       }
@@ -1284,7 +1295,7 @@ export class BrowserManager {
         name: clean,
         spaceId: this.activeSpaceId,
         expanded: true,
-        icon: '📁',
+        icon: 'folder',
         color: '#60A5FA',
         items: []
       })

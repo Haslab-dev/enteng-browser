@@ -1,4 +1,5 @@
 import { AppStateSnapshot, HistoryEntry, ImportSourceInfo } from '../shared/types'
+import { tablerIcon } from './icons'
 
 declare global {
   interface Window {
@@ -265,7 +266,7 @@ function getCommandCandidates (): CommandCandidate[] {
       if (!lower || t.title.toLowerCase().includes(lower) || t.url.toLowerCase().includes(lower)) {
         items.push({
           group: 'Open Tabs',
-          label: `${t.sleeping ? '💤 ' : ''}${t.title || t.url}`,
+          label: `${t.sleeping ? '[zzz] ' : ''}${t.title || t.url}`,
           sub: t.url,
           run: () => window.enteng.selectTab(t.id)
         })
@@ -457,9 +458,13 @@ function render (s: AppStateSnapshot): void {
 
     const hdr = document.createElement('button')
     hdr.className = 'folder-hdr'
-    const fIcon = fld.icon || '📁'
+    const fIconSvg = tablerIcon(fld.icon || 'folder', 15)
     const fColor = fld.color || '#9396A2'
-    hdr.innerHTML = `<span style="color:${escapeHTML(fColor)}">${escapeHTML(fIcon)}</span><span class="tab-title">${escapeHTML(fld.name)}</span><span class="folder-chevron">${fld.expanded ? '▾' : '›'}</span>`
+    hdr.innerHTML = `<span style="color:${escapeHTML(fColor)};display:flex">${fIconSvg}</span><span class="tab-title">${escapeHTML(fld.name)}</span><span class="folder-chevron">${tablerIcon(fld.expanded ? 'chevron-right' : 'chevron-right', 12)}</span>`
+    if (fld.expanded) {
+      const chev = hdr.querySelector('.folder-chevron') as HTMLElement | null
+      if (chev) chev.style.transform = 'rotate(90deg)'
+    }
     hdr.onclick = () => window.enteng.toggleFolder(fld.id)
     hdr.ondragover = (e) => {
       if (draggingTabId) {
@@ -492,7 +497,7 @@ function render (s: AppStateSnapshot): void {
       if (isLoaded && linkedTab) {
         const closeLinkBtn = document.createElement('button')
         closeLinkBtn.className = 'bm-close-btn'
-        closeLinkBtn.textContent = '−'
+        closeLinkBtn.innerHTML = tablerIcon('minus', 13)
         closeLinkBtn.title = 'Close active link'
         closeLinkBtn.onclick = (e) => {
           e.stopPropagation()
@@ -560,7 +565,13 @@ function render (s: AppStateSnapshot): void {
 
     const title = document.createElement('span')
     title.className = 'tab-title'
-    title.textContent = `${tab.pinned ? '📌 ' : ''}${tab.audible && !tab.muted ? '♪ ' : ''}${tab.title || tab.url}`
+    title.textContent = tab.title || tab.url
+    if (tab.pinned) {
+      const pinEl = document.createElement('span')
+      pinEl.style.display = 'flex'
+      pinEl.innerHTML = tablerIcon('pin', 12)
+      row.appendChild(pinEl)
+    }
     row.appendChild(title)
 
     if (tab.sleeping) {
@@ -581,7 +592,7 @@ function render (s: AppStateSnapshot): void {
     if (tab.id !== s.activeTabId && s.activeTabId) {
       const splitBtn = document.createElement('button')
       splitBtn.className = 'tab-mini-btn'
-      splitBtn.textContent = '◫'
+      splitBtn.innerHTML = tablerIcon('layout-columns', 13)
       splitBtn.title = isSplit ? 'Close Split' : 'Split View'
       splitBtn.onclick = (e) => {
         e.stopPropagation()
@@ -593,7 +604,7 @@ function render (s: AppStateSnapshot): void {
     if (!tab.sleeping && tab.id !== s.activeTabId && !isSplit) {
       const sleepBtn = document.createElement('button')
       sleepBtn.className = 'tab-mini-btn'
-      sleepBtn.textContent = '☾'
+      sleepBtn.innerHTML = tablerIcon('moon', 13)
       sleepBtn.title = 'Sleep tab'
       sleepBtn.onclick = (e) => {
         e.stopPropagation()
@@ -604,7 +615,7 @@ function render (s: AppStateSnapshot): void {
 
     const closeBtn = document.createElement('button')
     closeBtn.className = 'tab-mini-btn'
-    closeBtn.textContent = '×'
+    closeBtn.innerHTML = tablerIcon('x', 13)
     closeBtn.title = 'Close tab'
     closeBtn.onclick = (e) => {
       e.stopPropagation()
@@ -621,7 +632,7 @@ function render (s: AppStateSnapshot): void {
     const mp = s.miniPlayerTab
     miniPlayerEl.classList.remove('hidden')
     miniPlayerTitleEl.textContent = mp.title || mp.url
-    miniPlayerMuteEl.textContent = mp.muted ? '🔇' : '🔊'
+    miniPlayerMuteEl.innerHTML = tablerIcon(mp.muted ? 'volume-off' : 'volume', 13)
     $<HTMLElement>('mini-player-jump').onclick = () => window.enteng.selectTab(mp.id)
     miniPlayerMuteEl.onclick = () => window.enteng.toggleMute(mp.id)
   } else {
@@ -657,12 +668,12 @@ function render (s: AppStateSnapshot): void {
   btnBackEl.disabled = !activeTab || !activeTab.canGoBack
   btnForwardEl.disabled = !activeTab || !activeTab.canGoForward
   btnReloadEl.disabled = !activeTab
-  btnReloadEl.textContent = activeTab?.loading ? '✕' : '↻'
+  btnReloadEl.innerHTML = tablerIcon(activeTab?.loading ? 'x' : 'refresh', 15)
   btnPinFavEl.disabled = !activeTab
   btnBookmarkEl.disabled = !activeTab
   btnCopyUrlEl.disabled = !activeTab
   btnMuteEl.disabled = !activeTab
-  btnMuteEl.textContent = activeTab?.muted ? '🔇' : '🔊'
+  btnMuteEl.innerHTML = tablerIcon(activeTab?.muted ? 'volume-off' : 'volume', 15)
   btnDevToolsEl.disabled = !activeTab
 
   if (document.activeElement !== addrInputEl) {
@@ -917,6 +928,13 @@ window.enteng.onShortcut('shortcut:reload', () => window.enteng.reload())
 window.enteng.onShortcut('shortcut:devtools', () => window.enteng.toggleDevTools())
 window.enteng.onShortcut('shortcut:toast', (msg) => {
   if (typeof msg === 'string') showToast(msg)
+})
+
+// Hydrate static Tabler icons from data-icon attributes
+document.querySelectorAll<HTMLElement>('[data-icon]').forEach((el) => {
+  const name = el.getAttribute('data-icon') || 'folder'
+  const size = Number(el.getAttribute('data-size')) || 15
+  el.innerHTML = tablerIcon(name, size)
 })
 
 window.enteng.onState((s) => render(s))

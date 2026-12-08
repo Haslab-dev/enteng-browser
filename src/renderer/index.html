@@ -27,7 +27,7 @@
           <div id="folders-list" class="folders-list"></div>
           <div id="tabs-list" class="tabs-list"></div>
           <button id="btn-new-tab" class="new-tab-btn">
-            <span class="plus-glyph">+</span>
+            <span class="plus-glyph" data-icon="plus"></span>
             <span>New Tab</span>
           </button>
         </div>
@@ -38,11 +38,11 @@
             <span class="dot" style="background: #34d399"></span>
             <span id="mini-player-title" class="tab-title">Active Call</span>
           </button>
-          <button id="mini-player-mute" class="tab-mini-btn" title="Mute / Unmute">🔊</button>
+          <button id="mini-player-mute" class="tab-mini-btn" title="Mute / Unmute"></button>
         </div>
 
         <div class="sb-footer">
-          <button id="btn-settings" class="footer-icon-btn" title="Settings & Migration (⌘,)">⚙</button>
+          <button id="btn-settings" class="footer-icon-btn" title="Settings & Migration (⌘,)" data-icon="settings"></button>
           <div id="space-switcher" class="space-dots"></div>
           <button id="btn-sleep-all" class="footer-ram-btn" title="Sleep idle tabs (⌘⇧S)">
             <span id="ram-text">0M</span>
@@ -53,10 +53,10 @@
       <main id="main">
         <header id="toolbar">
           <div id="toolbar-left" class="tb-group">
-            <button id="btn-sidebar" class="icon-btn" title="Toggle Sidebar (⌘S)">◧</button>
-            <button id="btn-back" class="icon-btn" title="Back">‹</button>
-            <button id="btn-forward" class="icon-btn" title="Forward">›</button>
-            <button id="btn-reload" class="icon-btn" title="Reload (⌘R)">↻</button>
+            <button id="btn-sidebar" class="icon-btn" title="Toggle Sidebar (⌘S)" data-icon="layout-sidebar"></button>
+            <button id="btn-back" class="icon-btn" title="Back" data-icon="chevron-left"></button>
+            <button id="btn-forward" class="icon-btn" title="Forward" data-icon="chevron-right"></button>
+            <button id="btn-reload" class="icon-btn" title="Reload (⌘R)" data-icon="refresh"></button>
           </div>
 
           <form id="addr-form" class="addr-form">
@@ -70,18 +70,18 @@
           </form>
 
           <div class="tb-group">
-            <button id="btn-bookmark" class="icon-btn" title="Bookmark to Folder">☆</button>
-            <button id="btn-pin-fav" class="icon-btn" title="Pin to Favorites">★</button>
-            <button id="btn-copy-url" class="icon-btn" title="Copy URL (⌘⇧C)">🔗</button>
-            <button id="btn-mute" class="icon-btn" title="Mute / Unmute">🔊</button>
-            <button id="btn-devtools" class="icon-btn" title="DevTools (⌥⌘I)">⌥</button>
+            <button id="btn-bookmark" class="icon-btn" title="Bookmark to Folder" data-icon="bookmark"></button>
+            <button id="btn-pin-fav" class="icon-btn" title="Pin to Favorites" data-icon="star"></button>
+            <button id="btn-copy-url" class="icon-btn" title="Copy URL (⌘⇧C)" data-icon="link"></button>
+            <button id="btn-mute" class="icon-btn" title="Mute / Unmute" data-icon="volume"></button>
+            <button id="btn-devtools" class="icon-btn" title="DevTools (⌥⌘I)" data-icon="terminal-2"></button>
           </div>
         </header>
 
         <section id="empty-view" class="empty-view">
-          <div class="empty-logo">◐</div>
+          <div class="empty-logo" data-icon="sparkles" data-size="36"></div>
           <form id="empty-search-form" class="empty-search-box">
-            <span class="empty-search-icon">🔍</span>
+            <span class="empty-search-icon" data-icon="search"></span>
             <input
               id="empty-search-input"
               type="text"
@@ -99,7 +99,7 @@
     <div id="cmd-overlay" class="overlay hidden">
       <div class="cmd-modal">
         <div class="cmd-input-wrap">
-          <span class="cmd-search-icon">🔍</span>
+          <span class="cmd-search-icon" data-icon="search"></span>
           <input
             id="cmd-input"
             type="text"
@@ -125,7 +125,7 @@
         <div class="settings-pane">
           <div class="settings-hdr">
             <h3 id="settings-title">General & Memory</h3>
-            <button id="settings-close" class="icon-btn">×</button>
+            <button id="settings-close" class="icon-btn" data-icon="x"></button>
           </div>
 
           <div id="stab-general" class="stab-content">

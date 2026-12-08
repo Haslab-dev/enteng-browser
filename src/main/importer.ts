@@ -351,14 +351,14 @@ function parseArcSidebar (
 
 function pickFolderVisual (name: string): { icon: string; color: string } {
   const n = name.toLowerCase()
-  if (n.includes('git') || n.includes('dev') || n.includes('code')) return { icon: '🐙', color: '#34D399' }
-  if (n.includes('gpt') || n.includes('ai')) return { icon: '✨', color: '#A78BFA' }
-  if (n.includes('doc')) return { icon: '📄', color: '#60A5FA' }
-  if (n.includes('drive') || n.includes('cloud')) return { icon: '☁️', color: '#38BDF8' }
-  if (n.includes('figma') || n.includes('design')) return { icon: '🎨', color: '#FB7185' }
-  if (n.includes('social')) return { icon: '💬', color: '#F472B6' }
-  if (n.includes('util') || n.includes('tool')) return { icon: '🛠', color: '#FBBF24' }
-  return { icon: '📁', color: '#9396A2' }
+  if (n.includes('git') || n.includes('dev') || n.includes('code')) return { icon: 'git-branch', color: '#34D399' }
+  if (n.includes('gpt') || n.includes('ai')) return { icon: 'sparkles', color: '#A78BFA' }
+  if (n.includes('doc')) return { icon: 'file-text', color: '#60A5FA' }
+  if (n.includes('drive') || n.includes('cloud')) return { icon: 'cloud', color: '#38BDF8' }
+  if (n.includes('figma') || n.includes('design')) return { icon: 'palette', color: '#FB7185' }
+  if (n.includes('social')) return { icon: 'message-circle', color: '#F472B6' }
+  if (n.includes('util') || n.includes('tool')) return { icon: 'tool', color: '#FBBF24' }
+  return { icon: 'folder', color: '#9396A2' }
 }
 
 function shortHost (rawUrl: string): string {
