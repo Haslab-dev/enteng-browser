@@ -1108,6 +1108,130 @@ export class BrowserManager {
     }
   }
 
+  private showFolderContextMenu (folderId: string): void {
+    const fld = this.folders.find((f) => f.id === folderId)
+    if (!fld) return
+
+    const colors: Array<{ label: string; hex: string }> = [
+      { label: 'Default (Gray)', hex: '#9396A2' },
+      { label: 'Emerald', hex: '#34D399' },
+      { label: 'Blue', hex: '#60A5FA' },
+      { label: 'Purple', hex: '#A78BFA' },
+      { label: 'Amber', hex: '#FBBF24' },
+      { label: 'Pink', hex: '#F472B6' },
+      { label: 'Rose', hex: '#FB7185' },
+      { label: 'Orange', hex: '#FB923C' }
+    ]
+
+    const icons: Array<{ label: string; key: string }> = [
+      { label: 'Folder', key: 'folder' },
+      { label: 'Git / Code', key: 'git-branch' },
+      { label: 'AI / Sparkles', key: 'sparkles' },
+      { label: 'Docs', key: 'file-text' },
+      { label: 'Cloud', key: 'cloud' },
+      { label: 'Design', key: 'palette' },
+      { label: 'Chat', key: 'message-circle' },
+      { label: 'Tools', key: 'tool' }
+    ]
+
+    const template: MenuItemConstructorOptions[] = [
+      {
+        label: 'Rename...',
+        click: () => {
+          if (!this.uiView.webContents.isDestroyed()) {
+            this.uiView.webContents.focus()
+            this.uiView.webContents.send('shortcut:renameFolder', fld.id)
+          }
+        }
+      },
+      {
+        label: 'Color Accent',
+        submenu: colors.map((c) => ({
+          label: c.label,
+          type: 'radio',
+          checked: (fld.color || '#9396A2').toLowerCase() === c.hex.toLowerCase(),
+          click: () => {
+            fld.color = c.hex
+            this.persistAndEmit()
+          }
+        }))
+      },
+      {
+        label: 'Change Icon...',
+        submenu: icons.map((ic) => ({
+          label: ic.label,
+          type: 'radio',
+          checked: (fld.icon || 'folder') === ic.key,
+          click: () => {
+            fld.icon = ic.key
+            this.persistAndEmit()
+          }
+        }))
+      },
+      { type: 'separator' },
+      {
+        label: 'New Tab in Folder',
+        click: () => {
+          const tab = this.openTab('https://www.google.com', true)
+          fld.expanded = true
+          this.persistAndEmit()
+          void tab
+        }
+      },
+      {
+        label: 'Duplicate Folder',
+        click: () => {
+          this.folders.push({
+            id: `fld-${Date.now()}`,
+            name: `${fld.name} Copy`,
+            spaceId: fld.spaceId,
+            expanded: fld.expanded,
+            icon: fld.icon,
+            color: fld.color,
+            items: fld.items.map((it) => ({ ...it, id: `bm-${Date.now()}-${Math.random().toString(36).slice(2, 6)}` }))
+          })
+          this.persistAndEmit()
+        }
+      },
+      {
+        label: 'Move to Space',
+        submenu: this.spaces.map((sp) => ({
+          label: sp.name,
+          type: 'radio',
+          checked: fld.spaceId === sp.id,
+          click: () => {
+            fld.spaceId = sp.id
+            this.persistAndEmit()
+          }
+        }))
+      },
+      { type: 'separator' },
+      {
+        label: 'Copy All Links',
+        enabled: fld.items.length > 0,
+        click: () => {
+          clipboard.writeText(fld.items.map((i) => i.url).join('\n'))
+          if (!this.uiView.webContents.isDestroyed()) {
+            this.uiView.webContents.send('shortcut:toast', `Copied ${fld.items.length} link(s)`)
+          }
+        }
+      },
+      { type: 'separator' },
+      {
+        label: 'Delete Folder',
+        click: () => {
+          const idx = this.folders.findIndex((f) => f.id === fld.id)
+          if (idx !== -1) {
+            this.folders.splice(idx, 1)
+            this.persistAndEmit()
+          }
+        }
+      }
+    ]
+
+    Menu.buildFromTemplate(template).popup()
+  }
+
   private destroyTabView (tabId: string): void {
     const view = this.views.get(tabId)
     if (!view) return
@@ -1294,6 +1418,17 @@ export class BrowserManager {
         this.showSidebarContextMenu(opts)
       }
     )
+    ipcMain.on('sidebar:folderContextMenu', (_e, folderId: string) => {
+      this.showFolderContextMenu(folderId)
+    })
+    ipcMain.on('browser:renameFolder', (_e, folderId: string, newName: string) => {
+      const fld = this.folders.find((f) => f.id === folderId)
+      const clean = newName.trim()
+      if (fld && clean) {
+        fld.name = clean
+        this.persistAndEmit()
+      }
+    })
     ipcMain.on('browser:selectTab', (_e, tabId: string) => this.activateTab(tabId))
     ipcMain.on('browser:toggleSplit', (_e, tabId: string) => this.toggleSplitTab(tabId))
     ipcMain.on('browser:closeTab', (_e, tabId: string) => this.closeTab(tabId))

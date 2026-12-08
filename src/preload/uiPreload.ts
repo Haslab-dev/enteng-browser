@@ -37,6 +37,8 @@ const api = {
   dismissSavePassword: () => ipcRenderer.send('vault:dismissSave'),
   openSidebarContextMenu: (opts: { tabId?: string; sourceId?: string; url?: string; title?: string }) =>
     ipcRenderer.send('sidebar:contextMenu', opts),
+  openFolderContextMenu: (folderId: string) => ipcRenderer.send('sidebar:folderContextMenu', folderId),
+  renameFolder: (folderId: string, newName: string) => ipcRenderer.send('browser:renameFolder', folderId, newName),
   togglePinTab: (tabId: string) => ipcRenderer.send('browser:togglePinTab', tabId),
   pinActiveToFavorites: () => ipcRenderer.send('browser:pinActiveToFavorites'),
   createSpace: (name: string) => ipcRenderer.send('browser:createSpace', name),

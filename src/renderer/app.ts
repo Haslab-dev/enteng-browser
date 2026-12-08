@@ -41,6 +41,8 @@ declare global {
       confirmSavePassword: () => void
       dismissSavePassword: () => void
       openSidebarContextMenu: (opts: { tabId?: string; sourceId?: string; url?: string; title?: string }) => void
+      openFolderContextMenu: (folderId: string) => void
+      renameFolder: (folderId: string, newName: string) => void
       togglePinTab: (tabId: string) => void
       pinActiveToFavorites: () => void
       createSpace: (name: string) => void
@@ -147,6 +149,7 @@ const savePassUserEl = $<HTMLElement>('save-pass-user')
 
 let draggingTabId: string | null = null
 let draggingFavId: string | null = null
+let renamingFolderId: string | null = null
 
 interface CommandCandidate {
   group: string
@@ -518,12 +521,13 @@ function render (s: AppStateSnapshot): void {
     tile.onclick = () => window.enteng.openShortcut(fav.id, fav.url, fav.title)
     tile.oncontextmenu = (e) => {
       e.preventDefault()
+      e.stopPropagation()
       window.enteng.openSidebarContextMenu({ sourceId: fav.id, url: fav.url, title: fav.title })
     }
     favoritesGridEl.appendChild(tile)
   }
 
-  // Bookmark Folders (CR-06 visual hierarchy + collapsed active-items + CR-08 drop target)
+  // Bookmark Folders (CR-06 visual hierarchy + collapsed active-items + CR-08 drop target + right-click actions)
   foldersListEl.innerHTML = ''
   const spaceFolders = s.folders.filter((f) => f.spaceId === s.activeSpaceId)
   for (const fld of spaceFolders) {
@@ -537,32 +541,70 @@ function render (s: AppStateSnapshot): void {
     const container = document.createElement('div')
     if (fld.expanded || visibleItems.length > 0) container.className = 'folder-group'
 
-    const hdr = document.createElement('button')
-    hdr.className = 'folder-hdr'
-    const fIconSvg = tablerIcon(fld.icon || 'folder', 15)
-    const fColor = fld.color || '#9396A2'
-    hdr.innerHTML = `<span style="color:${escapeHTML(fColor)};display:flex">${fIconSvg}</span><span class="tab-title">${escapeHTML(fld.name)}</span><span class="folder-chevron">${tablerIcon(fld.expanded ? 'chevron-right' : 'chevron-right', 12)}</span>`
-    if (fld.expanded) {
-      const chev = hdr.querySelector('.folder-chevron') as HTMLElement | null
-      if (chev) chev.style.transform = 'rotate(90deg)'
-    }
-    hdr.onclick = () => window.enteng.toggleFolder(fld.id)
-    hdr.ondragover = (e) => {
-      if (draggingTabId) {
+    if (renamingFolderId === fld.id) {
+      const renameRow = document.createElement('div')
+      renameRow.className = 'folder-hdr'
+      const inp = document.createElement('input')
+      inp.type = 'text'
+      inp.value = fld.name
+      inp.style.cssText =
+        'flex:1;min-width:0;height:22px;background:var(--surface);border:1px solid var(--accent);border-radius:5px;color:var(--text);padding:0 6px;font-size:12px;outline:none;'
+      const commit = () => {
+        const val = inp.value.trim()
+        renamingFolderId = null
+        if (val && val !== fld.name) {
+          window.enteng.renameFolder(fld.id, val)
+        } else if (state) {
+          render(state)
+        }
+      }
+      inp.onkeydown = (ev) => {
+        if (ev.key === 'Enter') commit()
+        else if (ev.key === 'Escape') {
+          renamingFolderId = null
+          if (state) render(state)
+        }
+      }
+      inp.onblur = () => commit()
+      renameRow.appendChild(inp)
+      container.appendChild(renameRow)
+      setTimeout(() => {
+        inp.focus()
+        inp.select()
+      }, 0)
+    } else {
+      const hdr = document.createElement('button')
+      hdr.className = 'folder-hdr'
+      const fIconSvg = tablerIcon(fld.icon || 'folder', 15)
+      const fColor = fld.color || '#9396A2'
+      hdr.innerHTML = `<span style="color:${escapeHTML(fColor)};display:flex">${fIconSvg}</span><span class="tab-title">${escapeHTML(fld.name)}</span><span class="folder-chevron">${tablerIcon('chevron-right', 12)}</span>`
+      if (fld.expanded) {
+        const chev = hdr.querySelector('.folder-chevron') as HTMLElement | null
+        if (chev) chev.style.transform = 'rotate(90deg)'
+      }
+      hdr.onclick = () => window.enteng.toggleFolder(fld.id)
+      hdr.oncontextmenu = (e) => {
         e.preventDefault()
-        hdr.classList.add('drag-over')
+        e.stopPropagation()
+        window.enteng.openFolderContextMenu(fld.id)
       }
-    }
-    hdr.ondragleave = () => hdr.classList.remove('drag-over')
-    hdr.ondrop = (e) => {
-      e.preventDefault()
-      hdr.classList.remove('drag-over')
-      if (draggingTabId) {
-        window.enteng.moveTabToFolder(draggingTabId, fld.id)
-        draggingTabId = null
+      hdr.ondragover = (e) => {
+        if (draggingTabId) {
+          e.preventDefault()
+          hdr.classList.add('drag-over')
+        }
       }
+      hdr.ondragleave = () => hdr.classList.remove('drag-over')
+      hdr.ondrop = (e) => {
+        e.preventDefault()
+        hdr.classList.remove('drag-over')
+        if (draggingTabId) {
+          window.enteng.moveTabToFolder(draggingTabId, fld.id)
+          draggingTabId = null
+        }
+      }
+      container.appendChild(hdr)
     }
-    container.appendChild(hdr)
 
     for (const bm of visibleItems) {
       const linkedTab = s.tabs.find((t) => t.spaceId === s.activeSpaceId && t.sourceId === bm.id)
@@ -590,6 +632,7 @@ function render (s: AppStateSnapshot): void {
       row.onclick = () => window.enteng.openShortcut(bm.id, bm.url, bm.title)
       row.oncontextmenu = (e) => {
         e.preventDefault()
+        e.stopPropagation()
         window.enteng.openSidebarContextMenu({ sourceId: bm.id, url: bm.url, title: bm.title })
       }
       container.appendChild(row)
@@ -1048,6 +1091,12 @@ window.enteng.onShortcut('shortcut:reload', () => window.enteng.reload())
 window.enteng.onShortcut('shortcut:devtools', () => window.enteng.toggleDevTools())
 window.enteng.onShortcut('shortcut:toast', (msg) => {
   if (typeof msg === 'string') showToast(msg)
+})
+window.enteng.onShortcut('shortcut:renameFolder', (folderId) => {
+  if (typeof folderId === 'string') {
+    renamingFolderId = folderId
+    if (state) render(state)
+  }
 })
 
 // Hydrate static Tabler icons from data-icon attributes

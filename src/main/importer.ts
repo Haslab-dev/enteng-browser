@@ -267,26 +267,21 @@ function parseArcSidebar (
       }
     }
 
-    // 1. Import Top Apps -> Favorites Grid (Pin Menu)
-    const topApps: ShortcutItem[] = []
+    // 1. Import Top Apps -> Extend Favorites Grid (merge unique URLs without wiping existing)
     for (const it of itemMap.values()) {
       if (!it.parentID || !topAppsContainerIds.has(it.parentID)) continue
       const savedUrl = it.data?.tab?.savedURL
       if (!savedUrl || !/^https?:\/\//i.test(savedUrl)) continue
       const title = (it.title || it.data?.tab?.savedTitle || shortHost(savedUrl)).trim()
-      if (!topApps.some((x) => x.url === savedUrl)) {
-        topApps.push({
+      if (!existingFavorites.some((x) => x.url === savedUrl)) {
+        existingFavorites.push({
           id: `fav-arc-${it.id.slice(0, 8)}`,
           title: title.slice(0, 32),
           url: savedUrl,
           badge: title.slice(0, 2).toUpperCase() || '★'
         })
+        bookmarksImported++
       }
-    }
-    if (topApps.length > 0) {
-      // Replace defaults with Arc's top pinned favorites (or merge cleanly)
-      existingFavorites.splice(0, existingFavorites.length, ...topApps)
-      bookmarksImported += topApps.length
     }
 
     // Helper: recursively collect all bookmarks inside a folder item
@@ -471,7 +466,9 @@ function parseChromiumBookmarks (
           }
         }
         if (directUrls.length > 0) {
-          const existing = existingFolders.find((f) => f.name === folderName && f.spaceId === targetSpaceId)
+          const existing = existingFolders.find(
+            (f) => f.name.toLowerCase() === folderName.toLowerCase() && f.spaceId === targetSpaceId
+          )
           if (existing) {
             for (const item of directUrls) {
               if (!existing.items.some((x) => x.url === item.url)) {
@@ -480,11 +477,14 @@ function parseChromiumBookmarks (
               }
             }
           } else {
+            const vis = pickFolderVisual(folderName)
             existingFolders.push({
               id: `fld-imp-${Date.now()}-${foldersImported}`,
               name: folderName,
               spaceId: targetSpaceId,
               expanded: false,
+              icon: vis.icon,
+              color: vis.color,
               items: directUrls
             })
             foldersImported++
@@ -624,7 +624,9 @@ async function readFirefoxBookmarks (
     for (const [fName, items] of byFolder.entries()) {
       if (items.length === 0) continue
       const vis = pickFolderVisual(fName)
-      const existing = existingFolders.find((f) => f.spaceId === targetSpaceId && f.name === fName)
+      const existing = existingFolders.find(
+        (f) => f.spaceId === targetSpaceId && f.name.toLowerCase() === fName.toLowerCase()
+      )
       if (existing) {
         for (const it of items) {
           if (!existing.items.some((x) => x.url === it.url)) {
