@@ -16,6 +16,7 @@ declare global {
       importVaultCSV: () => Promise<{ imported: number }>
       openTab: (url: string) => void
       openShortcut: (sourceId: string, url: string, title: string) => void
+      unloadShortcut: (tabId: string) => void
       selectTab: (tabId: string) => void
       toggleSplit: (tabId: string) => void
       closeTab: (tabId: string) => void
@@ -501,7 +502,7 @@ function render (s: AppStateSnapshot): void {
         closeLinkBtn.title = 'Close active link'
         closeLinkBtn.onclick = (e) => {
           e.stopPropagation()
-          window.enteng.closeTab(linkedTab.id)
+          window.enteng.unloadShortcut(linkedTab.id)
         }
         row.appendChild(closeLinkBtn)
       }

@@ -11,6 +11,7 @@ const api = {
   openTab: (url: string) => ipcRenderer.send('browser:openTab', url),
   openShortcut: (sourceId: string, url: string, title: string) =>
     ipcRenderer.send('browser:openShortcut', sourceId, url, title),
+  unloadShortcut: (tabId: string) => ipcRenderer.send('browser:unloadShortcut', tabId),
   selectTab: (tabId: string) => ipcRenderer.send('browser:selectTab', tabId),
   toggleSplit: (tabId: string) => ipcRenderer.send('browser:toggleSplit', tabId),
   closeTab: (tabId: string) => ipcRenderer.send('browser:closeTab', tabId),

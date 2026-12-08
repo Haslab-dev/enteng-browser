@@ -302,6 +302,30 @@ export class BrowserManager {
     this.persistAndEmit()
   }
 
+  unloadShortcutTab (tabId: string): void {
+    const tab = this.tabs.find((t) => t.id === tabId)
+    if (!tab) return
+    if (this.splitTabId === tabId) this.splitTabId = null
+    this.destroyTabView(tab.id)
+    tab.sleeping = true
+    tab.loading = false
+    tab.audible = false
+    tab.capturingMedia = false
+    if (tab.pinnedUrl) {
+      tab.url = tab.pinnedUrl
+    }
+    if (this.activeTabId === tabId) {
+      this.activeTabId = null
+      const next = this.tabs.find((t) => t.spaceId === this.activeSpaceId && !t.sleeping && t.id !== tabId)
+      if (next) {
+        this.activateTab(next.id)
+        return
+      }
+    }
+    this.layoutViews()
+    this.persistAndEmit()
+  }
+
   closeTab (tabId: string): void {
     const idx = this.tabs.findIndex((t) => t.id === tabId)
     if (idx === -1) return
@@ -1238,6 +1262,7 @@ export class BrowserManager {
     ipcMain.on('browser:openShortcut', (_e, sourceId: string, url: string, title: string) =>
       this.openPinnedShortcut(sourceId, url, title)
     )
+    ipcMain.on('browser:unloadShortcut', (_e, tabId: string) => this.unloadShortcutTab(tabId))
     ipcMain.on(
       'sidebar:contextMenu',
       (_e, opts: { tabId?: string; sourceId?: string; url?: string; title?: string }) => {
