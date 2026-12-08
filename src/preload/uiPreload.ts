@@ -22,6 +22,7 @@ const api = {
   sleepTab: (tabId: string) => ipcRenderer.send('browser:sleepTab', tabId),
   sleepAllIdle: () => ipcRenderer.send('browser:sleepAllIdle'),
   bookmarkActive: () => ipcRenderer.send('browser:bookmarkActive'),
+  copyURL: () => ipcRenderer.send('browser:copyURL'),
   toggleFolder: (folderId: string) => ipcRenderer.send('browser:toggleFolder', folderId),
   setAutoSleepMinutes: (mins: number) => ipcRenderer.send('browser:setAutoSleepMinutes', mins),
   toggleAdblock: () => ipcRenderer.send('browser:toggleAdblock'),

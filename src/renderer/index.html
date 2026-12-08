@@ -17,31 +17,15 @@
             <span class="dot" id="space-dot"></span>
             <span id="space-name">Work</span>
           </div>
-          <div class="sb-top-actions">
-            <button id="btn-import" class="pill-btn" title="Import from Arc / Dia / Chrome">Import</button>
-            <button id="btn-sleep-all" class="pill-btn" title="Sleep all idle tabs (Cmd+Shift+S)">Sleep</button>
-          </div>
         </div>
 
         <div class="sb-scroll">
           <div id="favorites-grid" class="favorites-grid"></div>
-
-          <div class="section-hdr">
-            <span>Folders</span>
-            <button id="btn-add-folder" class="mini-plus" title="New Folder">+</button>
-          </div>
-          <div id="inline-create-box" class="inline-create hidden">
-            <input id="inline-create-input" type="text" placeholder="Name..." />
-            <button id="inline-create-ok" class="pill-btn">Add</button>
-          </div>
-
           <div id="folders-list" class="folders-list"></div>
-          <div class="divider"></div>
           <div id="tabs-list" class="tabs-list"></div>
           <button id="btn-new-tab" class="new-tab-btn">
-            <span>+</span>
+            <span class="plus-glyph">+</span>
             <span>New Tab</span>
-            <span class="kbd">⌘T</span>
           </button>
         </div>
 
@@ -54,53 +38,56 @@
           <button id="mini-player-mute" class="tab-mini-btn" title="Mute / Unmute">🔊</button>
         </div>
 
-        <div class="sb-bottom">
-          <div id="space-switcher" class="space-switcher"></div>
-          <button id="btn-add-space" class="mini-plus" title="New Space">+</button>
-          <div class="sb-controls">
-            <button id="btn-adblock" class="mini-chip" title="Toggle Adblocker">Shield:ON</button>
-            <button id="btn-autosleep" class="mini-chip" title="Cycle Auto-Sleep timer">3m</button>
-          </div>
+        <div class="sb-footer">
+          <button id="btn-settings" class="footer-icon-btn" title="Settings & Migration (⌘,)">⚙</button>
+          <div id="space-switcher" class="space-dots"></div>
+          <button id="btn-sleep-all" class="footer-ram-btn" title="Sleep idle tabs (⌘⇧S)">
+            <span id="ram-text">0M</span>
+          </button>
         </div>
-        <div id="ram-bar" class="ram-bar">0 active · 0 zzz · 0 MB</div>
       </aside>
 
       <main id="main">
         <header id="toolbar">
           <div id="toolbar-left" class="tb-group">
-            <button id="btn-sidebar" class="icon-btn" title="Toggle Sidebar (Cmd+S)">◧</button>
+            <button id="btn-sidebar" class="icon-btn" title="Toggle Sidebar (⌘S)">◧</button>
             <button id="btn-back" class="icon-btn" title="Back">‹</button>
             <button id="btn-forward" class="icon-btn" title="Forward">›</button>
-            <button id="btn-reload" class="icon-btn" title="Reload (Cmd+R)">↻</button>
+            <button id="btn-reload" class="icon-btn" title="Reload (⌘R)">↻</button>
           </div>
 
           <form id="addr-form" class="addr-form">
             <input
               id="addr-input"
               type="text"
-              placeholder="Search or enter URL (⌘L)..."
+              placeholder="Search or enter URL (⌘L)"
               autocomplete="off"
               spellcheck="false"
             />
           </form>
 
           <div class="tb-group">
-            <button id="btn-pin-fav" class="icon-btn" title="Pin to Favorites">★</button>
             <button id="btn-bookmark" class="icon-btn" title="Bookmark to Folder">☆</button>
-            <button id="btn-mute" class="icon-btn" title="Mute / Unmute tab">🔊</button>
-            <button id="btn-devtools" class="icon-btn" title="DevTools (Alt+Cmd+I)">⚙</button>
+            <button id="btn-pin-fav" class="icon-btn" title="Pin to Favorites">★</button>
+            <button id="btn-copy-url" class="icon-btn" title="Copy URL (⌘⇧C)">🔗</button>
+            <button id="btn-mute" class="icon-btn" title="Mute / Unmute">🔊</button>
+            <button id="btn-devtools" class="icon-btn" title="DevTools (⌥⌘I)">⌥</button>
           </div>
         </header>
 
         <section id="empty-view" class="empty-view">
-          <h1>Enteng Browser</h1>
-          <p>Arc/Dia workflow · Electron WebContentsView · Auto-Sleep Memory Engine</p>
-          <div class="shortcut-hints">
-            <span><kbd>⌘T</kbd> Command Bar</span>
-            <span><kbd>⌘S</kbd> Sidebar</span>
-            <span><kbd>⌘⇧C</kbd> Copy URL</span>
-            <span><kbd>Shift+Click</kbd> Peek</span>
-          </div>
+          <div class="empty-logo">◐</div>
+          <form id="empty-search-form" class="empty-search-box">
+            <span class="empty-search-icon">🔍</span>
+            <input
+              id="empty-search-input"
+              type="text"
+              placeholder="Ask anything or enter URL..."
+              autocomplete="off"
+              spellcheck="false"
+            />
+            <span class="kbd">⌘T</span>
+          </form>
         </section>
       </main>
     </div>
@@ -108,33 +95,106 @@
     <!-- Floating Command Bar (Cmd+T) -->
     <div id="cmd-overlay" class="overlay hidden">
       <div class="cmd-modal">
-        <input
-          id="cmd-input"
-          type="text"
-          placeholder="Type URL, search Google, history, or jump to tab..."
-          autocomplete="off"
-          spellcheck="false"
-        />
+        <div class="cmd-input-wrap">
+          <span class="cmd-search-icon">🔍</span>
+          <input
+            id="cmd-input"
+            type="text"
+            placeholder="Search or enter URL..."
+            autocomplete="off"
+            spellcheck="false"
+          />
+          <span class="cmd-hint">⌘T</span>
+        </div>
         <div id="cmd-results" class="cmd-results"></div>
       </div>
     </div>
 
-    <!-- Migration & Password Vault Modal -->
-    <div id="import-overlay" class="overlay hidden">
-      <div class="import-modal">
-        <div class="import-hdr">
-          <h3>Arc / Dia / Chrome Migration & Vault</h3>
-          <button id="import-close" class="icon-btn">×</button>
-        </div>
-        <div id="import-sources" class="import-body"></div>
-        <div class="import-vault-box">
-          <div>
-            <strong>Password Vault (macOS Keychain)</strong>
-            <div id="vault-stats" class="cmd-item-sub">0 saved credentials</div>
+    <!-- Dia/Arc-style Settings & Migration Modal (Cmd+,) -->
+    <div id="settings-overlay" class="overlay hidden">
+      <div class="settings-modal">
+        <aside class="settings-nav">
+          <button class="snav-item active" data-tab="general">General & Memory</button>
+          <button class="snav-item" data-tab="migration">Migration & Import</button>
+          <button class="snav-item" data-tab="vault">Password Vault</button>
+          <button class="snav-item" data-tab="shortcuts">Shortcuts</button>
+        </aside>
+        <div class="settings-pane">
+          <div class="settings-hdr">
+            <h3 id="settings-title">General & Memory</h3>
+            <button id="settings-close" class="icon-btn">×</button>
           </div>
-          <button id="btn-import-csv" class="pill-btn">Import CSV...</button>
+
+          <div id="stab-general" class="stab-content">
+            <div class="scard">
+              <div class="srow">
+                <div>
+                  <div class="slabel">Ad & Tracker Blocker</div>
+                  <div class="sdesc">Ghostery network-level blocking per Space</div>
+                </div>
+                <button id="set-adblock" class="toggle-btn">ON</button>
+              </div>
+              <div class="srow">
+                <div>
+                  <div class="slabel">Auto-Sleep Idle Tabs</div>
+                  <div class="sdesc">Destroy inactive WebContentsView after idle timeout</div>
+                </div>
+                <button id="set-autosleep" class="pill-btn">3m</button>
+              </div>
+              <div class="srow">
+                <div>
+                  <div class="slabel">Create Space</div>
+                  <div class="sdesc">Isolated cookie/session profile</div>
+                </div>
+                <div class="s-inline">
+                  <input id="new-space-input" type="text" placeholder="Space name..." />
+                  <button id="new-space-btn" class="pill-btn">Add</button>
+                </div>
+              </div>
+              <div class="srow">
+                <div>
+                  <div class="slabel">Create Bookmark Folder</div>
+                  <div class="sdesc">Added to active Space</div>
+                </div>
+                <div class="s-inline">
+                  <input id="new-folder-input" type="text" placeholder="Folder name..." />
+                  <button id="new-folder-btn" class="pill-btn">Add</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div id="stab-migration" class="stab-content hidden">
+            <div id="import-sources" class="scard"></div>
+            <div id="import-status" class="import-status"></div>
+          </div>
+
+          <div id="stab-vault" class="stab-content hidden">
+            <div class="scard">
+              <div class="srow">
+                <div>
+                  <div class="slabel">Encrypted Password Vault</div>
+                  <div id="vault-stats" class="sdesc">0 saved credentials · macOS Keychain</div>
+                </div>
+                <button id="btn-import-csv" class="pill-btn">Import CSV...</button>
+              </div>
+            </div>
+            <div id="vault-status" class="import-status"></div>
+          </div>
+
+          <div id="stab-shortcuts" class="stab-content hidden">
+            <div class="scard">
+              <div class="srow"><span>Command Bar / New Search</span><kbd>⌘T</kbd></div>
+              <div class="srow"><span>Toggle Sidebar</span><kbd>⌘S</kbd></div>
+              <div class="srow"><span>Focus Address Bar</span><kbd>⌘L</kbd></div>
+              <div class="srow"><span>Copy Current URL</span><kbd>⌘⇧C</kbd></div>
+              <div class="srow"><span>Sleep Idle Tabs</span><kbd>⌘⇧S</kbd></div>
+              <div class="srow"><span>Find in Page</span><kbd>⌘F</kbd></div>
+              <div class="srow"><span>Close / Reset Pinned Tab</span><kbd>⌘W</kbd></div>
+              <div class="srow"><span>Peek Link</span><kbd>Shift+Click</kbd></div>
+            </div>
+          </div>
         </div>
-        <div id="import-status" class="import-status"></div>
       </div>
     </div>
 

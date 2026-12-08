@@ -22,8 +22,8 @@ async function createMainWindow (): Promise<void> {
     minWidth: 760,
     minHeight: 500,
     titleBarStyle: 'hiddenInset',
-    trafficLightPosition: { x: 14, y: 14 },
-    backgroundColor: '#111216',
+    trafficLightPosition: { x: 14, y: 12 },
+    backgroundColor: '#1E1F23',
     title: 'Enteng Browser'
   })
 
@@ -83,6 +83,11 @@ function buildAppMenu (uiView: WebContentsView, bm: BrowserManager): void {
           label: 'Close Tab',
           accelerator: 'CmdOrCtrl+W',
           click: () => sendUI('shortcut:closeActiveTab')
+        },
+        {
+          label: 'Settings & Migration',
+          accelerator: 'CmdOrCtrl+,',
+          click: () => sendUI('shortcut:settings')
         },
         { type: 'separator' },
         { role: 'quit' }

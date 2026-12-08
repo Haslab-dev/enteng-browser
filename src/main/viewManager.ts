@@ -19,7 +19,8 @@ import { SessionManager } from './sessionManager'
 import { PersistedData, StateStore } from './store'
 import { PasswordVault } from './vault'
 
-const TOOLBAR_HEIGHT = 44
+const TOOLBAR_HEIGHT = 38
+const CONTENT_INSET = 6
 
 const WHITELISTED_HOST_PATTERNS = [
   'meet.google.com',
@@ -123,18 +124,18 @@ export class BrowserManager {
     this.uiView.setBounds({ x: 0, y: 0, width: winW, height: winH })
 
     const sidebarW = this.settings.sidebarVisible ? this.settings.sidebarWidth : 0
-    const availW = Math.max(0, winW - sidebarW)
-    const availH = Math.max(0, winH - TOOLBAR_HEIGHT)
+    const availW = Math.max(0, winW - sidebarW - CONTENT_INSET)
+    const availH = Math.max(0, winH - TOOLBAR_HEIGHT - CONTENT_INSET)
 
     const activeView = this.activeTabId ? this.views.get(this.activeTabId) : undefined
     const splitView =
       this.splitTabId && this.splitTabId !== this.activeTabId ? this.views.get(this.splitTabId) : undefined
 
     if (activeView && splitView) {
-      const leftW = Math.floor(availW / 2) - 1
-      const rightW = Math.max(0, availW - leftW - 2)
+      const leftW = Math.floor(availW / 2) - 3
+      const rightW = Math.max(0, availW - leftW - 6)
       activeView.setBounds({ x: sidebarW, y: TOOLBAR_HEIGHT, width: leftW, height: availH })
-      splitView.setBounds({ x: sidebarW + leftW + 2, y: TOOLBAR_HEIGHT, width: rightW, height: availH })
+      splitView.setBounds({ x: sidebarW + leftW + 6, y: TOOLBAR_HEIGHT, width: rightW, height: availH })
     } else if (activeView) {
       activeView.setBounds({ x: sidebarW, y: TOOLBAR_HEIGHT, width: availW, height: availH })
     }
@@ -351,6 +352,7 @@ export class BrowserManager {
     })
     this.peekView = view
     this.peekUrl = url
+    this.attachShortcutInterceptor(view.webContents)
     this.win.contentView.addChildView(this.uiView)
     this.win.contentView.addChildView(view)
     this.layoutViews()
@@ -508,6 +510,7 @@ export class BrowserManager {
 
     const wc = view.webContents
     wc.setAudioMuted(tab.muted)
+    this.attachShortcutInterceptor(wc)
 
     wc.setWindowOpenHandler(({ url, disposition }) => {
       if (!url) return { action: 'deny' }
@@ -589,6 +592,57 @@ export class BrowserManager {
     tab.loading = true
     void wc.loadURL(tab.url)
     return view
+  }
+
+  private attachShortcutInterceptor (wc: Electron.WebContents): void {
+    wc.on('before-input-event', (event, input) => {
+      if (input.type !== 'keyDown') return
+      const mod = process.platform === 'darwin' ? input.meta : input.control
+      const key = input.key.toLowerCase()
+
+      if (key === 'escape' && this.peekView) {
+        event.preventDefault()
+        this.closePeek()
+        return
+      }
+      if (!mod) return
+
+      const focusUI = (channel: string, payload?: unknown) => {
+        if (!this.uiView.webContents.isDestroyed()) {
+          this.uiView.webContents.focus()
+          this.uiView.webContents.send(channel, payload)
+        }
+      }
+
+      if (key === 't' && !input.shift && !input.alt) {
+        event.preventDefault()
+        focusUI('shortcut:commandBar')
+      } else if (key === 's' && !input.shift && !input.alt) {
+        event.preventDefault()
+        this.toggleSidebar()
+      } else if (key === 's' && input.shift && !input.alt) {
+        event.preventDefault()
+        const count = this.sleepIdleTabs(true)
+        focusUI('shortcut:toast', count > 0 ? `Slept ${count} idle tab(s)` : 'No idle tabs to sleep')
+      } else if (key === 'l' && !input.shift && !input.alt) {
+        event.preventDefault()
+        focusUI('shortcut:addressBar')
+      } else if (key === 'w' && !input.shift && !input.alt) {
+        event.preventDefault()
+        if (this.peekView) this.closePeek()
+        else if (this.activeTabId) this.closeTab(this.activeTabId)
+      } else if (key === 'f' && !input.shift && !input.alt) {
+        event.preventDefault()
+        focusUI('shortcut:find')
+      } else if (key === 'c' && input.shift && !input.alt) {
+        event.preventDefault()
+        const copied = this.copyActiveURL()
+        if (copied) focusUI('shortcut:toast', 'URL copied to clipboard')
+      } else if (key === ',' && !input.shift && !input.alt) {
+        event.preventDefault()
+        focusUI('shortcut:settings')
+      }
+    })
   }
 
   private destroyTabView (tabId: string): void {
@@ -773,6 +827,12 @@ export class BrowserManager {
       if (view) view.webContents.stopFindInPage('clearSelection')
     })
     ipcMain.on('tab:peek', (_e, url: string) => this.openPeek(url))
+    ipcMain.on('browser:copyURL', () => {
+      const copied = this.copyActiveURL()
+      if (copied && !this.uiView.webContents.isDestroyed()) {
+        this.uiView.webContents.send('shortcut:toast', 'URL copied to clipboard')
+      }
+    })
     ipcMain.on('peek:close', () => this.closePeek())
     ipcMain.on('peek:expand', () => this.expandPeekToTab())
     ipcMain.on('ui:overlayOpen', (_e, open: boolean) => this.setOverlayOpen(open))
