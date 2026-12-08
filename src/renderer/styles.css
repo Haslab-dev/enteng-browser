@@ -964,25 +964,39 @@ kbd {
   z-index: 98;
 }
 
-.save-pass-banner {
+.save-pass-modal {
   position: fixed;
   top: 46px;
   right: 16px;
+  width: 320px;
   background: #23252d;
   border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: 10px;
-  padding: 8px 12px;
+  border-radius: 12px;
+  padding: 12px 14px;
   display: flex;
-  align-items: center;
-  gap: 12px;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+  flex-direction: column;
+  gap: 10px;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.6);
   z-index: 115;
 }
 
-.save-pass-info {
+.save-pass-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.save-pass-fields {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 8px;
+}
+
+.save-pass-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 2px;
 }
 
 .drag-over {

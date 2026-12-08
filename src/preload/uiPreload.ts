@@ -35,7 +35,8 @@ const api = {
   showDownloadInFinder: (id: string) => ipcRenderer.send('downloads:showInFinder', id),
   openDownload: (id: string) => ipcRenderer.send('downloads:open', id),
   clearDownloads: () => ipcRenderer.send('downloads:clear'),
-  confirmSavePassword: () => ipcRenderer.send('vault:confirmSave'),
+  confirmSavePassword: (override?: { origin?: string; username?: string; password?: string }) =>
+    ipcRenderer.send('vault:confirmSave', override),
   dismissSavePassword: () => ipcRenderer.send('vault:dismissSave'),
   openSidebarContextMenu: (opts: { tabId?: string; sourceId?: string; url?: string; title?: string }) =>
     ipcRenderer.send('sidebar:contextMenu', opts),

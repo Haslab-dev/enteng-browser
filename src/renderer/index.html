@@ -268,15 +268,32 @@
     <!-- Split Dropzone (CR-08) -->
     <div id="split-dropzone" class="split-dropzone hidden">Drop here for Split View</div>
 
-    <!-- Password Save Prompt (CR-11) -->
-    <div id="save-pass-banner" class="save-pass-banner hidden">
-      <div class="save-pass-info">
-        <strong id="save-pass-host">Save password?</strong>
-        <span id="save-pass-user" class="cmd-item-sub"></span>
+    <!-- Password Save Modal (CR-11) -->
+    <div id="save-pass-banner" class="save-pass-modal hidden">
+      <div class="save-pass-hdr">
+        <strong id="save-pass-host">Mau simpan password?</strong>
+        <button id="save-pass-no" class="icon-btn" data-icon="x"></button>
       </div>
-      <div class="tb-group">
-        <button id="save-pass-yes" class="pill-btn">Save</button>
-        <button id="save-pass-no" class="icon-btn">×</button>
+      <div class="save-pass-fields">
+        <label class="vfield">
+          <span>Link</span>
+          <input id="sp-origin" type="text" placeholder="https://..." />
+        </label>
+        <label class="vfield">
+          <span>Email / Username</span>
+          <input id="sp-username" type="text" placeholder="email@domain.com" />
+        </label>
+        <label class="vfield">
+          <span>Password</span>
+          <div class="vinput-row">
+            <input id="sp-password" type="password" />
+            <button id="sp-toggle-pass" class="icon-btn" title="Show / Hide" data-icon="eye"></button>
+          </div>
+        </label>
+      </div>
+      <div class="save-pass-actions">
+        <button id="save-pass-skip" class="pill-btn">Lain kali</button>
+        <button id="save-pass-yes" class="pill-btn primary">Simpan</button>
       </div>
     </div>
 

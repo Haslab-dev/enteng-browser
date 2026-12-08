@@ -39,7 +39,7 @@ declare global {
       showDownloadInFinder: (id: string) => void
       openDownload: (id: string) => void
       clearDownloads: () => void
-      confirmSavePassword: () => void
+      confirmSavePassword: (override?: { origin?: string; username?: string; password?: string }) => void
       dismissSavePassword: () => void
       openSidebarContextMenu: (opts: { tabId?: string; sourceId?: string; url?: string; title?: string }) => void
       openFolderContextMenu: (folderId: string) => void
@@ -146,7 +146,11 @@ const downloadsBarEl = $<HTMLElement>('downloads-bar')
 const splitDropzoneEl = $<HTMLElement>('split-dropzone')
 const savePassBannerEl = $<HTMLElement>('save-pass-banner')
 const savePassHostEl = $<HTMLElement>('save-pass-host')
-const savePassUserEl = $<HTMLElement>('save-pass-user')
+const spOriginEl = $<HTMLInputElement>('sp-origin')
+const spUsernameEl = $<HTMLInputElement>('sp-username')
+const spPasswordEl = $<HTMLInputElement>('sp-password')
+const spTogglePassBtn = $<HTMLButtonElement>('sp-toggle-pass')
+let lastPromptedOrigin = ''
 
 let draggingTabId: string | null = null
 let draggingFavId: string | null = null
@@ -839,14 +843,24 @@ function render (s: AppStateSnapshot): void {
     downloadsBarEl.classList.add('hidden')
   }
 
-  // CR-11: Password Vault Auto-Save Prompt
+  // CR-11: Password Vault Auto-Save Modal (editable link, email, password)
   if (s.pendingSaveCredential) {
-    savePassHostEl.textContent = `Save password for ${s.pendingSaveCredential.host}?`
-    savePassUserEl.textContent = s.pendingSaveCredential.username || '(account)'
+    const key = `${s.pendingSaveCredential.origin}|${s.pendingSaveCredential.username}`
+    if (savePassBannerEl.classList.contains('hidden') || lastPromptedOrigin !== key) {
+      lastPromptedOrigin = key
+      savePassHostEl.textContent = `Simpan password untuk ${s.pendingSaveCredential.host}?`
+      spOriginEl.value = s.pendingSaveCredential.origin
+      spUsernameEl.value = s.pendingSaveCredential.username
+      spPasswordEl.value = s.pendingSaveCredential.password
+      spPasswordEl.type = 'password'
+      spTogglePassBtn.innerHTML = tablerIcon('eye', 15)
+    }
     savePassBannerEl.classList.remove('hidden')
     syncOverlays()
   } else {
+    lastPromptedOrigin = ''
     savePassBannerEl.classList.add('hidden')
+    syncOverlays()
   }
 }
 
@@ -887,10 +901,20 @@ window.addEventListener('keydown', (e) => {
 
 // Event bindings
 $('save-pass-yes').onclick = () => {
-  window.enteng.confirmSavePassword()
-  showToast('Password saved to Keychain Vault')
+  window.enteng.confirmSavePassword({
+    origin: spOriginEl.value.trim(),
+    username: spUsernameEl.value.trim(),
+    password: spPasswordEl.value
+  })
+  showToast('Password tersimpan ke Keychain Vault')
 }
 $('save-pass-no').onclick = () => window.enteng.dismissSavePassword()
+$('save-pass-skip').onclick = () => window.enteng.dismissSavePassword()
+spTogglePassBtn.onclick = () => {
+  const show = spPasswordEl.type === 'password'
+  spPasswordEl.type = show ? 'text' : 'password'
+  spTogglePassBtn.innerHTML = tablerIcon(show ? 'eye-off' : 'eye', 15)
+}
 
 splitDropzoneEl.ondragover = (e) => {
   if (draggingTabId) e.preventDefault()

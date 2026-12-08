@@ -1349,16 +1349,18 @@ export class BrowserManager {
       }
       this.emitState()
     })
-    ipcMain.on('vault:confirmSave', () => {
-      if (!this.pendingSaveCredential) return
-      this.vault.saveCredential(
-        this.pendingSaveCredential.origin,
-        this.pendingSaveCredential.username,
-        this.pendingSaveCredential.password
-      )
-      this.pendingSaveCredential = null
-      this.emitState()
-    })
+    ipcMain.on(
+      'vault:confirmSave',
+      (_e, override?: { origin?: string; username?: string; password?: string }) => {
+        if (!this.pendingSaveCredential) return
+        const origin = override?.origin?.trim() || this.pendingSaveCredential.origin
+        const username = override?.username !== undefined ? override.username.trim() : this.pendingSaveCredential.username
+        const password = override?.password || this.pendingSaveCredential.password
+        this.vault.saveCredential(origin, username, password)
+        this.pendingSaveCredential = null
+        this.emitState()
+      }
+    )
     ipcMain.on('vault:dismissSave', () => {
       this.pendingSaveCredential = null
       this.emitState()
