@@ -13,7 +13,13 @@
       "extendInfo": {
         "NSCameraUsageDescription": "Enteng uses your camera for video calls and websites you allow.",
         "NSMicrophoneUsageDescription": "Enteng uses your microphone for voice/video calls and websites you allow.",
-        "NSLocationWhenInUseUsageDescription": "Enteng shares your location only with websites you allow."
+        "NSLocationWhenInUseUsageDescription": "Enteng shares your location only with websites you allow.",
+        "CFBundleURLTypes": [
+          {
+            "CFBundleURLName": "Web URL",
+            "CFBundleURLSchemes": ["http", "https"]
+          }
+        ]
       }
     }
   },
@@ -21,6 +27,7 @@
     "build:main": "tsc -p tsconfig.json",
     "build:ui": "bun build src/renderer/app.ts --outdir dist/renderer --target browser",
     "build": "bun run build:main && bun run build:ui",
+    "build:mac": "bun run build && npx electron-builder --mac dmg",
     "start": "bun run build && electron .",
     "dev": "bun run build && electron . --dev",
     "typecheck": "tsc --noEmit"

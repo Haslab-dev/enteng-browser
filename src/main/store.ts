@@ -11,6 +11,7 @@ export interface PersistedData {
   tabs: TabState[]
   activeTabId: string | null
   settings: BrowserSettings
+  zoomLevels?: Record<string, number>
 }
 
 const DEFAULT_DATA: PersistedData = {
@@ -105,7 +106,8 @@ export class StateStore {
         settings: {
           ...DEFAULT_DATA.settings,
           ...(parsed.settings || {})
-        }
+        },
+        zoomLevels: parsed.zoomLevels && typeof parsed.zoomLevels === 'object' ? parsed.zoomLevels : {}
       }
     } catch (err) {
       console.warn('[store] failed to load state, using defaults:', err)

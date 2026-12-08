@@ -10,6 +10,7 @@ export interface ShortcutItem {
   title: string
   url: string
   badge: string
+  favicon?: string
 }
 
 export interface BookmarkFolder {
@@ -17,6 +18,8 @@ export interface BookmarkFolder {
   name: string
   spaceId: string
   expanded: boolean
+  icon?: string
+  color?: string
   items: ShortcutItem[]
 }
 
@@ -59,6 +62,7 @@ export interface BrowserSettings {
 export interface DownloadStatus {
   id: string
   filename: string
+  savePath?: string
   receivedBytes: number
   totalBytes: number
   state: 'progressing' | 'completed' | 'cancelled' | 'interrupted'
@@ -94,6 +98,13 @@ export interface CredentialPromptItem {
   password: string
 }
 
+export interface PendingCredentialPrompt {
+  origin: string
+  host: string
+  username: string
+  password: string
+}
+
 export interface AppStateSnapshot {
   spaces: Space[]
   activeSpaceId: string
@@ -109,4 +120,5 @@ export interface AppStateSnapshot {
   downloads: DownloadStatus[]
   historyCount: number
   vaultCount: number
+  pendingSaveCredential: PendingCredentialPrompt | null
 }

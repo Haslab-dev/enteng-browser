@@ -48,6 +48,34 @@ export class PasswordVault {
     return this.items.length
   }
 
+  hasExactCredential (rawUrl: string, username: string, password: string): boolean {
+    const existing = this.getCredentialsForURL(rawUrl)
+    return existing.some((c) => c.username === username && c.password === password)
+  }
+
+  saveCredential (rawUrl: string, username: string, password: string): boolean {
+    const origin = normalizeOrigin(rawUrl)
+    if (!origin || !password) return false
+    const canEncrypt = safeStorage.isEncryptionAvailable()
+    const encryptedPassword = canEncrypt
+      ? safeStorage.encryptString(password).toString('base64')
+      : Buffer.from(password, 'utf-8').toString('base64')
+
+    const existing = this.items.find((x) => x.origin === origin && x.username === username)
+    if (existing) {
+      existing.encryptedPassword = encryptedPassword
+    } else {
+      this.items.push({
+        id: `cred-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        origin,
+        username,
+        encryptedPassword
+      })
+    }
+    this.save()
+    return true
+  }
+
   importCSV (csvContent: string): number {
     const rows = parseCSV(csvContent)
     if (rows.length < 2) return 0

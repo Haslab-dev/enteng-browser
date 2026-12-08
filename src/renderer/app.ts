@@ -17,6 +17,16 @@ declare global {
       selectTab: (tabId: string) => void
       toggleSplit: (tabId: string) => void
       closeTab: (tabId: string) => void
+      reopenClosedTab: () => void
+      reorderTab: (fromId: string, toId: string) => void
+      reorderFavorite: (fromId: string, toId: string) => void
+      moveTabToFolder: (tabId: string, folderId: string) => void
+      moveTabToFavorites: (tabId: string) => void
+      showDownloadInFinder: (id: string) => void
+      openDownload: (id: string) => void
+      clearDownloads: () => void
+      confirmSavePassword: () => void
+      dismissSavePassword: () => void
       togglePinTab: (tabId: string) => void
       pinActiveToFavorites: () => void
       createSpace: (name: string) => void
@@ -104,6 +114,13 @@ const findBarEl = $<HTMLElement>('find-bar')
 const findInputEl = $<HTMLInputElement>('find-input')
 const toastEl = $<HTMLElement>('toast')
 const downloadsBarEl = $<HTMLElement>('downloads-bar')
+const splitDropzoneEl = $<HTMLElement>('split-dropzone')
+const savePassBannerEl = $<HTMLElement>('save-pass-banner')
+const savePassHostEl = $<HTMLElement>('save-pass-host')
+const savePassUserEl = $<HTMLElement>('save-pass-user')
+
+let draggingTabId: string | null = null
+let draggingFavId: string | null = null
 
 interface CommandCandidate {
   group: string
@@ -120,7 +137,8 @@ function showToast (msg: string): void {
 }
 
 function syncOverlays (): void {
-  window.enteng.setOverlayOpen(commandBarOpen || findBarOpen || settingsOpen)
+  const hasPassBanner = Boolean(state?.pendingSaveCredential)
+  window.enteng.setOverlayOpen(commandBarOpen || findBarOpen || settingsOpen || hasPassBanner)
 }
 
 function openCommandBar (): void {
@@ -330,6 +348,19 @@ function faviconForURL (rawUrl: string): string | null {
   }
 }
 
+function hexToRgba (hex: string, alpha: number): string {
+  const clean = hex.replace('#', '')
+  if (clean.length !== 6) return `rgba(30, 31, 35, 1)`
+  const r = parseInt(clean.slice(0, 2), 16)
+  const g = parseInt(clean.slice(2, 4), 16)
+  const b = parseInt(clean.slice(4, 6), 16)
+  // Blend subtle Space tint into #1e1f23
+  const br = Math.round(30 * (1 - alpha) + r * alpha)
+  const bg = Math.round(31 * (1 - alpha) + g * alpha)
+  const bb = Math.round(35 * (1 - alpha) + b * alpha)
+  return `rgb(${br}, ${bg}, ${bb})`
+}
+
 function render (s: AppStateSnapshot): void {
   state = s
   const activeSpace = s.spaces.find((sp) => sp.id === s.activeSpaceId) || s.spaces[0]
@@ -338,18 +369,55 @@ function render (s: AppStateSnapshot): void {
   sidebarEl.classList.toggle('hidden', !s.settings.sidebarVisible)
   toolbarEl.classList.toggle('with-traffic-lights', !s.settings.sidebarVisible)
 
+  // CR-07: Space Theme Tinting
   if (activeSpace) {
     spaceDotEl.style.background = activeSpace.accent
     spaceNameEl.textContent = activeSpace.name
+    sidebarEl.style.setProperty('--sidebar-tint', hexToRgba(activeSpace.accent, 0.08))
   }
 
-  // 4-column Favorites Grid
+  // 4-column Favorites Grid (CR-05 cached favicon + CR-08 DnD)
   favoritesGridEl.innerHTML = ''
+  favoritesGridEl.ondragover = (e) => {
+    if (draggingTabId) {
+      e.preventDefault()
+      favoritesGridEl.classList.add('drag-over')
+    }
+  }
+  favoritesGridEl.ondragleave = () => favoritesGridEl.classList.remove('drag-over')
+  favoritesGridEl.ondrop = (e) => {
+    e.preventDefault()
+    favoritesGridEl.classList.remove('drag-over')
+    if (draggingTabId) {
+      window.enteng.moveTabToFavorites(draggingTabId)
+      draggingTabId = null
+    }
+  }
+
   for (const fav of s.favorites) {
     const tile = document.createElement('button')
     tile.className = 'fav-tile'
     tile.title = fav.title
-    const iconUrl = faviconForURL(fav.url)
+    tile.draggable = true
+    tile.ondragstart = () => {
+      draggingFavId = fav.id
+    }
+    tile.ondragend = () => {
+      draggingFavId = null
+    }
+    tile.ondragover = (e) => {
+      if (draggingFavId && draggingFavId !== fav.id) e.preventDefault()
+    }
+    tile.ondrop = (e) => {
+      if (draggingFavId && draggingFavId !== fav.id) {
+        e.preventDefault()
+        e.stopPropagation()
+        window.enteng.reorderFavorite(draggingFavId, fav.id)
+        draggingFavId = null
+      }
+    }
+
+    const iconUrl = fav.favicon || faviconForURL(fav.url)
     if (iconUrl) {
       const img = document.createElement('img')
       img.className = 'fav-icon'
@@ -365,7 +433,7 @@ function render (s: AppStateSnapshot): void {
     favoritesGridEl.appendChild(tile)
   }
 
-  // Bookmark Folders (scoped strictly to the active Space)
+  // Bookmark Folders (CR-06 visual hierarchy + CR-08 drop target)
   foldersListEl.innerHTML = ''
   const spaceFolders = s.folders.filter((f) => f.spaceId === s.activeSpaceId)
   for (const fld of spaceFolders) {
@@ -374,8 +442,25 @@ function render (s: AppStateSnapshot): void {
 
     const hdr = document.createElement('button')
     hdr.className = 'folder-hdr'
-    hdr.innerHTML = `<span>📁</span><span class="tab-title">${escapeHTML(fld.name)}</span><span class="folder-chevron">${fld.expanded ? '▾' : '›'}</span>`
+    const fIcon = fld.icon || '📁'
+    const fColor = fld.color || '#9396A2'
+    hdr.innerHTML = `<span style="color:${escapeHTML(fColor)}">${escapeHTML(fIcon)}</span><span class="tab-title">${escapeHTML(fld.name)}</span><span class="folder-chevron">${fld.expanded ? '▾' : '›'}</span>`
     hdr.onclick = () => window.enteng.toggleFolder(fld.id)
+    hdr.ondragover = (e) => {
+      if (draggingTabId) {
+        e.preventDefault()
+        hdr.classList.add('drag-over')
+      }
+    }
+    hdr.ondragleave = () => hdr.classList.remove('drag-over')
+    hdr.ondrop = (e) => {
+      e.preventDefault()
+      hdr.classList.remove('drag-over')
+      if (draggingTabId) {
+        window.enteng.moveTabToFolder(draggingTabId, fld.id)
+        draggingTabId = null
+      }
+    }
     container.appendChild(hdr)
 
     if (fld.expanded) {
@@ -383,7 +468,7 @@ function render (s: AppStateSnapshot): void {
         const row = document.createElement('button')
         row.className = 'bm-row'
         row.title = bm.url
-        const iconUrl = faviconForURL(bm.url)
+        const iconUrl = bm.favicon || faviconForURL(bm.url)
         row.innerHTML = `${iconUrl ? `<img class="tab-favicon" src="${iconUrl}" alt="" />` : ''}<span class="tab-title">${escapeHTML(bm.title)}</span>`
         row.onclick = () => window.enteng.openTab(bm.url)
         container.appendChild(row)
@@ -392,13 +477,36 @@ function render (s: AppStateSnapshot): void {
     foldersListEl.appendChild(container)
   }
 
-  // Today Tabs for active Space
+  // Today Tabs for active Space (CR-08 DnD reorder)
   tabsListEl.innerHTML = ''
   const spaceTabs = s.tabs.filter((t) => t.spaceId === s.activeSpaceId)
   for (const tab of spaceTabs) {
     const isSplit = tab.id === s.splitTabId
     const row = document.createElement('div')
     row.className = `tab-row${tab.id === s.activeTabId ? ' active' : ''}${isSplit ? ' split' : ''}${tab.sleeping ? ' sleeping' : ''}${tab.loading ? ' loading' : ''}`
+    row.draggable = true
+    row.ondragstart = () => {
+      draggingTabId = tab.id
+      if (s.activeTabId && s.activeTabId !== tab.id) {
+        splitDropzoneEl.classList.remove('hidden')
+        window.enteng.setOverlayOpen(true)
+      }
+    }
+    row.ondragend = () => {
+      draggingTabId = null
+      splitDropzoneEl.classList.add('hidden')
+      syncOverlays()
+    }
+    row.ondragover = (e) => {
+      if (draggingTabId && draggingTabId !== tab.id) e.preventDefault()
+    }
+    row.ondrop = (e) => {
+      if (draggingTabId && draggingTabId !== tab.id) {
+        e.preventDefault()
+        window.enteng.reorderTab(draggingTabId, tab.id)
+        draggingTabId = null
+      }
+    }
     row.onclick = () => window.enteng.selectTab(tab.id)
 
     if (tab.favicon && !tab.sleeping) {
@@ -523,13 +631,48 @@ function render (s: AppStateSnapshot): void {
     addrInputEl.value = activeTab?.url || ''
   }
 
-  // Downloads
+  // CR-10: Downloads Shelf Popover (Show in Finder / Open)
   if (s.downloads.length > 0) {
     const latest = s.downloads[s.downloads.length - 1]
-    downloadsBarEl.textContent = `${latest.filename}: ${latest.state}`
+    const pct = latest.totalBytes > 0 ? Math.round((latest.receivedBytes / latest.totalBytes) * 100) : 0
+    const statusLabel = latest.state === 'progressing' ? `${pct}%` : latest.state
+    downloadsBarEl.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+        <span class="tab-title" title="${escapeHTML(latest.filename)}">${escapeHTML(latest.filename)}</span>
+        <span class="tab-tag">${escapeHTML(statusLabel)}</span>
+      </div>
+    `
+    if (latest.state === 'completed') {
+      const act = document.createElement('div')
+      act.className = 'dl-actions'
+      const finderBtn = document.createElement('button')
+      finderBtn.className = 'pill-btn'
+      finderBtn.textContent = 'Show in Finder'
+      finderBtn.onclick = () => window.enteng.showDownloadInFinder(latest.id)
+      const openBtn = document.createElement('button')
+      openBtn.className = 'pill-btn'
+      openBtn.textContent = 'Open'
+      openBtn.onclick = () => window.enteng.openDownload(latest.id)
+      const clrBtn = document.createElement('button')
+      clrBtn.className = 'pill-btn'
+      clrBtn.textContent = '×'
+      clrBtn.onclick = () => window.enteng.clearDownloads()
+      act.append(finderBtn, openBtn, clrBtn)
+      downloadsBarEl.appendChild(act)
+    }
     downloadsBarEl.classList.remove('hidden')
   } else {
     downloadsBarEl.classList.add('hidden')
+  }
+
+  // CR-11: Password Vault Auto-Save Prompt
+  if (s.pendingSaveCredential) {
+    savePassHostEl.textContent = `Save password for ${s.pendingSaveCredential.host}?`
+    savePassUserEl.textContent = s.pendingSaveCredential.username || '(account)'
+    savePassBannerEl.classList.remove('hidden')
+    syncOverlays()
+  } else {
+    savePassBannerEl.classList.add('hidden')
   }
 }
 
@@ -552,6 +695,9 @@ window.addEventListener('keydown', (e) => {
   if (key === 't' && !e.shiftKey) {
     e.preventDefault()
     openCommandBar()
+  } else if (key === 't' && e.shiftKey) {
+    e.preventDefault()
+    window.enteng.reopenClosedTab()
   } else if (key === 's' && !e.shiftKey) {
     e.preventDefault()
     window.enteng.toggleSidebar()
@@ -566,6 +712,25 @@ window.addEventListener('keydown', (e) => {
 })
 
 // Event bindings
+$('save-pass-yes').onclick = () => {
+  window.enteng.confirmSavePassword()
+  showToast('Password saved to Keychain Vault')
+}
+$('save-pass-no').onclick = () => window.enteng.dismissSavePassword()
+
+splitDropzoneEl.ondragover = (e) => {
+  if (draggingTabId) e.preventDefault()
+}
+splitDropzoneEl.ondrop = (e) => {
+  e.preventDefault()
+  splitDropzoneEl.classList.add('hidden')
+  if (draggingTabId) {
+    window.enteng.toggleSplit(draggingTabId)
+    draggingTabId = null
+  }
+  syncOverlays()
+}
+
 $('btn-sidebar').onclick = () => window.enteng.toggleSidebar()
 $('btn-sleep-all').onclick = () => {
   window.enteng.sleepAllIdle()

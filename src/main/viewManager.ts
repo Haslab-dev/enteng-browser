@@ -1,4 +1,4 @@
-import { app, BaseWindow, clipboard, dialog, ipcMain, WebContentsView } from 'electron'
+import { app, BaseWindow, clipboard, dialog, ipcMain, Menu, MenuItemConstructorOptions, shell, WebContentsView } from 'electron'
 import * as fs from 'fs'
 import * as path from 'path'
 import { URL } from 'url'
@@ -8,11 +8,13 @@ import {
   BrowserSettings,
   DownloadStatus,
   MemoryStats,
+  PendingCredentialPrompt,
   ShortcutItem,
   Space,
   TabState
 } from '../shared/types'
 import { AdblockManager } from './adblocker'
+import { FaviconCache } from './faviconCache'
 import { HistoryStore } from './historyStore'
 import { detectImportSources, runBrowserImport } from './importer'
 import { SessionManager } from './sessionManager'
@@ -21,6 +23,7 @@ import { PasswordVault } from './vault'
 
 const TOOLBAR_HEIGHT = 38
 const CONTENT_INSET = 6
+const MAX_CLOSED_TABS = 20
 
 const WHITELISTED_HOST_PATTERNS = [
   'meet.google.com',
@@ -36,6 +39,7 @@ export class BrowserManager {
   private sessionMgr: SessionManager
   private history: HistoryStore
   private vault: PasswordVault
+  private faviconCache: FaviconCache
 
   private spaces: Space[]
   private activeSpaceId: string
@@ -45,11 +49,14 @@ export class BrowserManager {
   private activeTabId: string | null
   private splitTabId: string | null = null
   private settings: BrowserSettings
+  private zoomLevels: Record<string, number>
 
+  private closedTabs: TabState[] = []
   private views = new Map<string, WebContentsView>()
   private peekView: WebContentsView | null = null
   private peekUrl: string | null = null
   private downloads = new Map<string, DownloadStatus>()
+  private pendingSaveCredential: PendingCredentialPrompt | null = null
 
   private overlayOpen = false
   private sleepTimer: NodeJS.Timeout | null = null
@@ -63,6 +70,7 @@ export class BrowserManager {
     this.adblocker = adblocker
     this.history = new HistoryStore()
     this.vault = new PasswordVault()
+    this.faviconCache = new FaviconCache()
     this.sessionMgr = new SessionManager(adblocker, (dl) => {
       this.downloads.set(dl.id, dl)
       this.emitState()
@@ -70,7 +78,7 @@ export class BrowserManager {
         setTimeout(() => {
           this.downloads.delete(dl.id)
           this.emitState()
-        }, 4000)
+        }, 12000)
       }
     })
 
@@ -82,6 +90,7 @@ export class BrowserManager {
     this.tabs = data.tabs
     this.activeTabId = data.activeTabId
     this.settings = data.settings
+    this.zoomLevels = data.zoomLevels || {}
 
     for (const sp of this.spaces) {
       this.sessionMgr.getSessionForPartition(sp.partition)
@@ -89,6 +98,7 @@ export class BrowserManager {
 
     this.registerIPC()
     this.startTimers()
+    this.prefetchAllFavicons()
   }
 
   initFirstView (): void {
@@ -256,7 +266,6 @@ export class BrowserManager {
     if (idx === -1) return
     const tab = this.tabs[idx]
 
-    // Arc behavior: Cmd+W on a pinned tab resets to pinnedUrl instead of closing
     if (tab.pinned && tab.pinnedUrl && tab.url !== tab.pinnedUrl) {
       tab.url = tab.pinnedUrl
       const view = this.views.get(tab.id)
@@ -272,6 +281,7 @@ export class BrowserManager {
     }
 
     const [closing] = this.tabs.splice(idx, 1)
+    this.pushClosedTab(closing)
     this.destroyTabView(closing.id)
 
     if (this.activeTabId === tabId) {
@@ -285,6 +295,34 @@ export class BrowserManager {
     }
     this.layoutViews()
     this.persistAndEmit()
+  }
+
+  // CR-09: Reopen last closed tab in current Space (Cmd+Shift+T)
+  reopenLastClosedTab (): boolean {
+    for (let i = this.closedTabs.length - 1; i >= 0; i--) {
+      if (this.closedTabs[i].spaceId === this.activeSpaceId) {
+        const [item] = this.closedTabs.splice(i, 1)
+        const restored: TabState = {
+          ...item,
+          id: `tab-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          sleeping: false,
+          loading: true,
+          lastActive: Date.now()
+        }
+        this.tabs.push(restored)
+        this.activateTab(restored.id)
+        return true
+      }
+    }
+    return false
+  }
+
+  private pushClosedTab (tab: TabState): void {
+    if (!tab.url) return
+    this.closedTabs.push({ ...tab, sleeping: true, loading: false, audible: false })
+    if (this.closedTabs.length > MAX_CLOSED_TABS * 3) {
+      this.closedTabs.shift()
+    }
   }
 
   navigateActive (rawInput: string): void {
@@ -336,6 +374,36 @@ export class BrowserManager {
     this.persistAndEmit()
   }
 
+  // CR-04: Per-domain Zoom
+  adjustZoom (delta: number, reset = false): void {
+    const tab = this.tabs.find((t) => t.id === this.activeTabId)
+    const view = this.activeTabId ? this.views.get(this.activeTabId) : undefined
+    if (!tab || !view || view.webContents.isDestroyed()) return
+
+    const host = hostFromUrl(tab.url)
+    const current = view.webContents.getZoomLevel()
+    const next = reset ? 0 : Math.max(-3, Math.min(4, Number((current + delta).toFixed(2))))
+    view.webContents.setZoomLevel(next)
+    if (host) {
+      if (next === 0) delete this.zoomLevels[host]
+      else this.zoomLevels[host] = next
+      this.store.scheduleSave(this.snapshotForPersist())
+    }
+    const pct = Math.round(Math.pow(1.2, next) * 100)
+    if (!this.uiView.webContents.isDestroyed()) {
+      this.uiView.webContents.send('shortcut:toast', `Zoom ${pct}%`)
+    }
+  }
+
+  private applySavedZoom (wc: Electron.WebContents, rawUrl: string): void {
+    const host = hostFromUrl(rawUrl)
+    if (!host) return
+    const saved = this.zoomLevels[host]
+    if (typeof saved === 'number' && !wc.isDestroyed()) {
+      wc.setZoomLevel(saved)
+    }
+  }
+
   openPeek (rawUrl: string): void {
     const url = this.normalizeInputURL(rawUrl)
     this.closePeek()
@@ -353,6 +421,7 @@ export class BrowserManager {
     this.peekView = view
     this.peekUrl = url
     this.attachShortcutInterceptor(view.webContents)
+    this.attachContextMenu(view.webContents)
     this.win.contentView.addChildView(this.uiView)
     this.win.contentView.addChildView(view)
     this.layoutViews()
@@ -402,7 +471,6 @@ export class BrowserManager {
     const archiveMs = this.settings.archiveHours * 3600 * 1000
     let slept = 0
 
-    // Auto-archive old non-pinned inactive tabs
     if (archiveMs > 0) {
       const before = this.tabs.length
       this.tabs = this.tabs.filter((t) => {
@@ -455,35 +523,144 @@ export class BrowserManager {
         name: 'Bookmarks',
         spaceId: this.activeSpaceId,
         expanded: true,
+        icon: '📁',
+        color: '#60A5FA',
         items: []
       }
       this.folders.push(folder)
     }
     if (!folder.items.some((i) => i.url === tab.url)) {
       const title = tab.title || shortTitleFromURL(tab.url)
-      folder.items.push({
+      const item: ShortcutItem = {
         id: `bm-${Date.now()}`,
         title,
         url: tab.url,
-        badge: title.slice(0, 2).toUpperCase()
-      })
+        badge: title.slice(0, 2).toUpperCase(),
+        favicon: tab.favicon || this.faviconCache.getCachedDataUrl(tab.url)
+      }
+      folder.items.push(item)
       folder.expanded = true
       this.persistAndEmit()
+      void this.faviconCache.prefetchShortcuts([item], () => this.persistAndEmit())
     }
+  }
+
+  private prefetchAllFavicons (): void {
+    const all: ShortcutItem[] = [...this.favorites]
+    for (const f of this.folders) {
+      all.push(...f.items)
+    }
+    void this.faviconCache.prefetchShortcuts(all, () => this.persistAndEmit())
   }
 
   private getProtectedReason (tab: TabState): string | undefined {
     if (tab.audible) return 'audio'
     if (tab.capturingMedia) return 'mic/cam'
-    try {
-      const host = new URL(tab.url).hostname.toLowerCase()
-      if (WHITELISTED_HOST_PATTERNS.some((p) => host === p || host.endsWith('.' + p))) {
-        return 'meeting'
-      }
-    } catch {
-      // ignore
+    const host = hostFromUrl(tab.url)
+    if (host && WHITELISTED_HOST_PATTERNS.some((p) => host === p || host.endsWith('.' + p))) {
+      return 'meeting'
     }
     return undefined
+  }
+
+  // CR-03: External Protocol Handler
+  private async handleExternalProtocol (rawUrl: string): Promise<boolean> {
+    if (!rawUrl) return false
+    if (/^(https?|file|about|blob|data):/i.test(rawUrl)) return false
+    try {
+      const parsed = new URL(rawUrl)
+      const proto = parsed.protocol.replace(/:$/, '')
+      const choice = await dialog.showMessageBox({
+        type: 'question',
+        buttons: ['Open App', 'Cancel'],
+        defaultId: 0,
+        cancelId: 1,
+        title: 'Open External Application?',
+        message: `Enteng wants to open "${proto}://" link in an external application.`,
+        detail: rawUrl.slice(0, 140)
+      })
+      if (choice.response === 0) {
+        await shell.openExternal(rawUrl)
+      }
+    } catch {
+      // ignore malformed protocol
+    }
+    return true
+  }
+
+  // CR-02: Native Right-Click Context Menu
+  private attachContextMenu (wc: Electron.WebContents): void {
+    wc.on('context-menu', (_event, params) => {
+      const template: MenuItemConstructorOptions[] = []
+
+      if (params.linkURL) {
+        template.push(
+          {
+            label: 'Open Link in New Tab',
+            click: () => this.openTab(params.linkURL, true)
+          },
+          {
+            label: 'Open Link in Peek',
+            click: () => this.openPeek(params.linkURL)
+          },
+          {
+            label: 'Copy Link Address',
+            click: () => clipboard.writeText(params.linkURL)
+          },
+          { type: 'separator' }
+        )
+      }
+
+      if (params.mediaType === 'image' && params.srcURL) {
+        template.push(
+          {
+            label: 'Save Image As...',
+            click: () => wc.downloadURL(params.srcURL)
+          },
+          {
+            label: 'Copy Image Address',
+            click: () => clipboard.writeText(params.srcURL)
+          },
+          { type: 'separator' }
+        )
+      }
+
+      if (params.isEditable) {
+        template.push(
+          { role: 'cut' },
+          { role: 'copy' },
+          { role: 'paste' },
+          { role: 'selectAll' },
+          { type: 'separator' }
+        )
+      } else if (params.selectionText) {
+        template.push({ role: 'copy' }, { type: 'separator' })
+      }
+
+      template.push(
+        {
+          label: 'Back',
+          enabled: wc.navigationHistory.canGoBack(),
+          click: () => wc.navigationHistory.goBack()
+        },
+        {
+          label: 'Forward',
+          enabled: wc.navigationHistory.canGoForward(),
+          click: () => wc.navigationHistory.goForward()
+        },
+        {
+          label: 'Reload',
+          click: () => wc.reload()
+        },
+        { type: 'separator' },
+        {
+          label: 'Inspect Element',
+          click: () => wc.inspectElement(params.x, params.y)
+        }
+      )
+
+      Menu.buildFromTemplate(template).popup()
+    })
   }
 
   private ensureTabView (tab: TabState): WebContentsView {
@@ -511,9 +688,22 @@ export class BrowserManager {
     const wc = view.webContents
     wc.setAudioMuted(tab.muted)
     this.attachShortcutInterceptor(wc)
+    this.attachContextMenu(wc)
+
+    // CR-03: External protocol handler on navigation
+    wc.on('will-navigate', (event, url) => {
+      if (!/^(https?|file|about|blob|data):/i.test(url)) {
+        event.preventDefault()
+        void this.handleExternalProtocol(url)
+      }
+    })
 
     wc.setWindowOpenHandler(({ url, disposition }) => {
       if (!url) return { action: 'deny' }
+      if (!/^(https?|file|about|blob|data):/i.test(url)) {
+        void this.handleExternalProtocol(url)
+        return { action: 'deny' }
+      }
       if (disposition === 'new-window' || isLikelyAuthPopup(url)) {
         return {
           action: 'allow',
@@ -541,6 +731,7 @@ export class BrowserManager {
       tab.loading = false
       tab.canGoBack = wc.navigationHistory.canGoBack()
       tab.canGoForward = wc.navigationHistory.canGoForward()
+      this.applySavedZoom(wc, tab.url)
       this.history.recordVisit(tab.url, tab.title)
       this.persistAndEmit()
     })
@@ -550,6 +741,7 @@ export class BrowserManager {
       tab.canGoBack = wc.navigationHistory.canGoBack()
       tab.canGoForward = wc.navigationHistory.canGoForward()
       tab.protectedReason = this.getProtectedReason(tab)
+      this.applySavedZoom(wc, url)
       this.history.recordVisit(url, tab.title)
       this.persistAndEmit()
     })
@@ -583,6 +775,7 @@ export class BrowserManager {
     })
 
     wc.on('did-finish-load', () => {
+      this.applySavedZoom(wc, tab.url)
       if (tab.scrollY > 0) {
         void wc.executeJavaScript(`window.scrollTo(0, ${Math.round(tab.scrollY)});`).catch(() => {})
       }
@@ -617,6 +810,9 @@ export class BrowserManager {
       if (key === 't' && !input.shift && !input.alt) {
         event.preventDefault()
         focusUI('shortcut:commandBar')
+      } else if (key === 't' && input.shift && !input.alt) {
+        event.preventDefault()
+        this.reopenLastClosedTab()
       } else if (key === 's' && !input.shift && !input.alt) {
         event.preventDefault()
         this.toggleSidebar()
@@ -641,6 +837,19 @@ export class BrowserManager {
       } else if (key === ',' && !input.shift && !input.alt) {
         event.preventDefault()
         focusUI('shortcut:settings')
+      } else if (key === 'i' && input.alt && !input.shift) {
+        event.preventDefault()
+        if (wc.isDevToolsOpened()) wc.closeDevTools()
+        else wc.openDevTools({ mode: 'detach' })
+      } else if ((key === '=' || key === '+') && !input.alt) {
+        event.preventDefault()
+        this.adjustZoom(0.5)
+      } else if (key === '-' && !input.alt) {
+        event.preventDefault()
+        this.adjustZoom(-0.5)
+      } else if (key === '0' && !input.alt) {
+        event.preventDefault()
+        this.adjustZoom(0, true)
       }
     })
   }
@@ -682,6 +891,7 @@ export class BrowserManager {
       for (const sp of this.spaces) {
         this.sessionMgr.getSessionForPartition(sp.partition)
       }
+      this.prefetchAllFavicons()
       this.persistAndEmit()
       return res
     })
@@ -702,10 +912,107 @@ export class BrowserManager {
       return this.vault.getCredentialsForURL(url)
     })
 
+    // CR-11: Password Vault Auto-Save Prompt
+    ipcMain.on('vault:offerSave', (e, payload: { username: string; password: string }) => {
+      const pageUrl = e.sender.getURL()
+      const host = hostFromUrl(pageUrl)
+      if (!host || !payload?.password) return
+      if (this.vault.hasExactCredential(pageUrl, payload.username, payload.password)) return
+      this.pendingSaveCredential = {
+        origin: pageUrl,
+        host,
+        username: payload.username,
+        password: payload.password
+      }
+      this.emitState()
+    })
+    ipcMain.on('vault:confirmSave', () => {
+      if (!this.pendingSaveCredential) return
+      this.vault.saveCredential(
+        this.pendingSaveCredential.origin,
+        this.pendingSaveCredential.username,
+        this.pendingSaveCredential.password
+      )
+      this.pendingSaveCredential = null
+      this.emitState()
+    })
+    ipcMain.on('vault:dismissSave', () => {
+      this.pendingSaveCredential = null
+      this.emitState()
+    })
+
+    // CR-08: Drag & Drop Tab / Favorite / Folder management
+    ipcMain.on('browser:reorderTab', (_e, fromId: string, toId: string) => {
+      const fromIdx = this.tabs.findIndex((t) => t.id === fromId)
+      const toIdx = this.tabs.findIndex((t) => t.id === toId)
+      if (fromIdx === -1 || toIdx === -1 || fromIdx === toIdx) return
+      const [moved] = this.tabs.splice(fromIdx, 1)
+      this.tabs.splice(toIdx, 0, moved)
+      this.persistAndEmit()
+    })
+    ipcMain.on('browser:reorderFavorite', (_e, fromId: string, toId: string) => {
+      const fromIdx = this.favorites.findIndex((f) => f.id === fromId)
+      const toIdx = this.favorites.findIndex((f) => f.id === toId)
+      if (fromIdx === -1 || toIdx === -1 || fromIdx === toIdx) return
+      const [moved] = this.favorites.splice(fromIdx, 1)
+      this.favorites.splice(toIdx, 0, moved)
+      this.persistAndEmit()
+    })
+    ipcMain.on('browser:moveTabToFolder', (_e, tabId: string, folderId: string) => {
+      const tab = this.tabs.find((t) => t.id === tabId)
+      const fld = this.folders.find((f) => f.id === folderId)
+      if (!tab || !fld) return
+      if (!fld.items.some((i) => i.url === tab.url)) {
+        const item: ShortcutItem = {
+          id: `bm-${Date.now()}`,
+          title: tab.title || shortTitleFromURL(tab.url),
+          url: tab.url,
+          badge: (tab.title || shortTitleFromURL(tab.url)).slice(0, 2).toUpperCase(),
+          favicon: tab.favicon || this.faviconCache.getCachedDataUrl(tab.url)
+        }
+        fld.items.push(item)
+        fld.expanded = true
+        this.persistAndEmit()
+        void this.faviconCache.prefetchShortcuts([item], () => this.persistAndEmit())
+      }
+    })
+    ipcMain.on('browser:moveTabToFavorites', (_e, tabId: string) => {
+      const tab = this.tabs.find((t) => t.id === tabId)
+      if (!tab || !tab.url) return
+      if (!this.favorites.some((f) => f.url === tab.url)) {
+        const title = tab.title || shortTitleFromURL(tab.url)
+        const item: ShortcutItem = {
+          id: `fav-${Date.now()}`,
+          title: title.slice(0, 24),
+          url: tab.url,
+          badge: title.slice(0, 2).toUpperCase(),
+          favicon: tab.favicon || this.faviconCache.getCachedDataUrl(tab.url)
+        }
+        this.favorites.push(item)
+        this.persistAndEmit()
+        void this.faviconCache.prefetchShortcuts([item], () => this.persistAndEmit())
+      }
+    })
+
+    // CR-10: Downloads Shelf actions
+    ipcMain.on('downloads:showInFinder', (_e, id: string) => {
+      const dl = this.downloads.get(id)
+      if (dl?.savePath) shell.showItemInFolder(dl.savePath)
+    })
+    ipcMain.on('downloads:open', (_e, id: string) => {
+      const dl = this.downloads.get(id)
+      if (dl?.savePath) void shell.openPath(dl.savePath)
+    })
+    ipcMain.on('downloads:clear', () => {
+      this.downloads.clear()
+      this.emitState()
+    })
+
     ipcMain.on('browser:openTab', (_e, url: string) => this.openTab(url, true))
     ipcMain.on('browser:selectTab', (_e, tabId: string) => this.activateTab(tabId))
     ipcMain.on('browser:toggleSplit', (_e, tabId: string) => this.toggleSplitTab(tabId))
     ipcMain.on('browser:closeTab', (_e, tabId: string) => this.closeTab(tabId))
+    ipcMain.on('browser:reopenClosedTab', () => this.reopenLastClosedTab())
     ipcMain.on('browser:togglePinTab', (_e, tabId: string) => {
       const tab = this.tabs.find((t) => t.id === tabId)
       if (!tab) return
@@ -718,13 +1025,16 @@ export class BrowserManager {
       if (!tab || !tab.url) return
       if (!this.favorites.some((f) => f.url === tab.url)) {
         const title = tab.title || shortTitleFromURL(tab.url)
-        this.favorites.push({
+        const item: ShortcutItem = {
           id: `fav-${Date.now()}`,
           title: title.slice(0, 20),
           url: tab.url,
-          badge: title.trim().slice(0, 2).toUpperCase() || '★'
-        })
+          badge: title.trim().slice(0, 2).toUpperCase() || '★',
+          favicon: tab.favicon || this.faviconCache.getCachedDataUrl(tab.url)
+        }
+        this.favorites.push(item)
         this.persistAndEmit()
+        void this.faviconCache.prefetchShortcuts([item], () => this.persistAndEmit())
       }
     })
     ipcMain.on('browser:createSpace', (_e, name: string) => {
@@ -750,6 +1060,8 @@ export class BrowserManager {
         name: clean,
         spaceId: this.activeSpaceId,
         expanded: true,
+        icon: '📁',
+        color: '#60A5FA',
         items: []
       })
       this.persistAndEmit()
@@ -762,6 +1074,12 @@ export class BrowserManager {
       this.sleepIdleTabs(true)
     })
     ipcMain.on('browser:bookmarkActive', () => this.bookmarkActiveTab())
+    ipcMain.on('browser:copyURL', () => {
+      const copied = this.copyActiveURL()
+      if (copied && !this.uiView.webContents.isDestroyed()) {
+        this.uiView.webContents.send('shortcut:toast', 'URL copied to clipboard')
+      }
+    })
     ipcMain.on('browser:toggleFolder', (_e, folderId: string) => {
       const fld = this.folders.find((f) => f.id === folderId)
       if (fld) {
@@ -828,12 +1146,6 @@ export class BrowserManager {
       if (view) view.webContents.stopFindInPage('clearSelection')
     })
     ipcMain.on('tab:peek', (_e, url: string) => this.openPeek(url))
-    ipcMain.on('browser:copyURL', () => {
-      const copied = this.copyActiveURL()
-      if (copied && !this.uiView.webContents.isDestroyed()) {
-        this.uiView.webContents.send('shortcut:toast', 'URL copied to clipboard')
-      }
-    })
     ipcMain.on('peek:close', () => this.closePeek())
     ipcMain.on('peek:expand', () => this.expandPeekToTab())
     ipcMain.on('ui:overlayOpen', (_e, open: boolean) => this.setOverlayOpen(open))
@@ -901,7 +1213,8 @@ export class BrowserManager {
       folders: this.folders,
       tabs: this.tabs,
       activeTabId: this.activeTabId,
-      settings: this.settings
+      settings: this.settings,
+      zoomLevels: this.zoomLevels
     }
   }
 
@@ -914,7 +1227,8 @@ export class BrowserManager {
       memory: this.lastMemory,
       downloads: Array.from(this.downloads.values()),
       historyCount: this.history.count(),
-      vaultCount: this.vault.count()
+      vaultCount: this.vault.count(),
+      pendingSaveCredential: this.pendingSaveCredential
     }
   }
 
@@ -942,12 +1256,16 @@ export class BrowserManager {
   }
 }
 
-function shortTitleFromURL (raw: string): string {
+function hostFromUrl (rawUrl: string): string | null {
   try {
-    return new URL(raw).hostname.replace(/^www\./, '') || raw
+    return new URL(rawUrl).hostname.toLowerCase()
   } catch {
-    return raw
+    return null
   }
+}
+
+function shortTitleFromURL (raw: string): string {
+  return hostFromUrl(raw)?.replace(/^www\./, '') || raw
 }
 
 function isLikelyAuthPopup (url: string): boolean {

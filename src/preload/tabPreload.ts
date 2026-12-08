@@ -147,3 +147,22 @@ document.addEventListener(
   },
   true
 )
+
+// 5. CR-11: Detect form submit with password field and offer to save to Vault
+document.addEventListener(
+  'submit',
+  (e) => {
+    const form = e.target as HTMLFormElement | null
+    if (!form) return
+    const passField = form.querySelector<HTMLInputElement>('input[type="password"]')
+    if (!passField || !passField.value) return
+    const userField = form.querySelector<HTMLInputElement>(
+      'input[type="email"], input[autocomplete="username"], input[name*="user" i], input[name*="email" i], input[type="text"]'
+    )
+    ipcRenderer.send('vault:offerSave', {
+      username: userField?.value?.trim() || '',
+      password: passField.value
+    })
+  },
+  true
+)

@@ -84,6 +84,11 @@ function buildAppMenu (uiView: WebContentsView, bm: BrowserManager): void {
           click: () => sendUI('shortcut:commandBar')
         },
         {
+          label: 'Reopen Closed Tab',
+          accelerator: 'CmdOrCtrl+Shift+T',
+          click: () => bm.reopenLastClosedTab()
+        },
+        {
           label: 'Focus Address Bar',
           accelerator: 'CmdOrCtrl+L',
           click: () => sendUI('shortcut:addressBar')
@@ -128,6 +133,21 @@ function buildAppMenu (uiView: WebContentsView, bm: BrowserManager): void {
           label: 'Reload Tab',
           accelerator: 'CmdOrCtrl+R',
           click: () => sendUI('shortcut:reload')
+        },
+        {
+          label: 'Zoom In',
+          accelerator: 'CmdOrCtrl+=',
+          click: () => bm.adjustZoom(0.5)
+        },
+        {
+          label: 'Zoom Out',
+          accelerator: 'CmdOrCtrl+-',
+          click: () => bm.adjustZoom(-0.5)
+        },
+        {
+          label: 'Actual Size',
+          accelerator: 'CmdOrCtrl+0',
+          click: () => bm.adjustZoom(0, true)
         },
         {
           label: 'Sleep Idle Tabs Now',

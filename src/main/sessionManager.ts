@@ -36,6 +36,15 @@ export class SessionManager {
     }
     this.configured.add(partition)
 
+    // CR-01: Sanitize User-Agent so Google Login, Teams, and SSO never see Electron/Enteng tokens
+    const rawUA = sess.getUserAgent()
+    const cleanUA = rawUA
+      .replace(/\s*Electron\/[^\s]+/gi, '')
+      .replace(/\s*Enteng(?:\s*Browser)?\/[^\s]+/gi, '')
+      .replace(/\s{2,}/g, ' ')
+      .trim()
+    sess.setUserAgent(cleanUA)
+
     // Ad & tracker blocking per Space session
     this.adblocker.attachSession(sess)
 
@@ -62,13 +71,14 @@ export class SessionManager {
       callback({})
     }, { useSystemPicker: true })
 
-    // Download manager hook
+    // Download manager hook (CR-10: includes savePath for Show in Finder / Open)
     sess.on('will-download', (_event, item) => {
       const id = `dl-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
       const emit = (state: DownloadStatus['state']) => {
         this.onDownloadUpdate({
           id,
           filename: item.getFilename(),
+          savePath: item.getSavePath(),
           receivedBytes: item.getReceivedBytes(),
           totalBytes: item.getTotalBytes(),
           state
