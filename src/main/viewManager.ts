@@ -905,6 +905,170 @@ export class BrowserManager {
     })
   }
 
+  private showSidebarContextMenu (opts: {
+    tabId?: string
+    sourceId?: string
+    url?: string
+    title?: string
+  }): void {
+    const tab = opts.tabId
+      ? this.tabs.find((t) => t.id === opts.tabId)
+      : opts.sourceId
+        ? this.tabs.find((t) => t.spaceId === this.activeSpaceId && t.sourceId === opts.sourceId)
+        : undefined
+
+    const targetUrl = tab?.url || opts.url || ''
+    const spaceFolders = this.folders.filter((f) => f.spaceId === this.activeSpaceId)
+    const template: MenuItemConstructorOptions[] = []
+
+    if (tab && this.activeTabId && tab.id !== this.activeTabId) {
+      template.push({
+        label: this.splitTabId === tab.id ? 'Close Split' : 'Open as Split',
+        click: () => this.toggleSplitTab(tab.id)
+      })
+    } else if (opts.sourceId && targetUrl && this.activeTabId) {
+      template.push({
+        label: 'Open as Split',
+        click: () => {
+          const opened = this.openPinnedShortcut(opts.sourceId!, targetUrl, opts.title)
+          if (opened.id !== this.activeTabId) {
+            this.toggleSplitTab(opened.id)
+          }
+        }
+      })
+    }
+
+    if (targetUrl) {
+      template.push({
+        label: 'Duplicate',
+        click: () => this.openTab(targetUrl, true)
+      })
+    }
+
+    if (spaceFolders.length > 0 && targetUrl) {
+      template.push(
+        { type: 'separator' },
+        {
+          label: 'Move to Folder',
+          submenu: spaceFolders.map((fld) => ({
+            label: fld.name,
+            click: () => {
+              if (tab) {
+                if (!fld.items.some((i) => i.url === tab.url)) {
+                  const item: ShortcutItem = {
+                    id: `bm-${Date.now()}`,
+                    title: tab.title || shortTitleFromURL(tab.url),
+                    url: tab.url,
+                    badge: (tab.title || shortTitleFromURL(tab.url)).slice(0, 2).toUpperCase(),
+                    favicon: tab.favicon || this.faviconCache.getCachedDataUrl(tab.url)
+                  }
+                  fld.items.push(item)
+                  fld.expanded = true
+                  this.persistAndEmit()
+                }
+              } else if (opts.sourceId) {
+                const title = opts.title || shortTitleFromURL(targetUrl)
+                if (!fld.items.some((i) => i.url === targetUrl)) {
+                  fld.items.push({
+                    id: `bm-${Date.now()}`,
+                    title,
+                    url: targetUrl,
+                    badge: title.slice(0, 2).toUpperCase(),
+                    favicon: this.faviconCache.getCachedDataUrl(targetUrl)
+                  })
+                  fld.expanded = true
+                  this.persistAndEmit()
+                }
+              }
+            }
+          }))
+        }
+      )
+    }
+
+    if (targetUrl) {
+      template.push({
+        label: 'Add to Favorites',
+        click: () => {
+          if (!this.favorites.some((f) => f.url === targetUrl)) {
+            const title = (tab?.title || opts.title || shortTitleFromURL(targetUrl)).slice(0, 24)
+            const item: ShortcutItem = {
+              id: `fav-${Date.now()}`,
+              title,
+              url: targetUrl,
+              badge: title.slice(0, 2).toUpperCase(),
+              favicon: tab?.favicon || this.faviconCache.getCachedDataUrl(targetUrl)
+            }
+            this.favorites.push(item)
+            this.persistAndEmit()
+          }
+        }
+      })
+      template.push(
+        { type: 'separator' },
+        {
+          label: 'Copy Link',
+          accelerator: 'CmdOrCtrl+Shift+C',
+          click: () => {
+            clipboard.writeText(targetUrl)
+            if (!this.uiView.webContents.isDestroyed()) {
+              this.uiView.webContents.send('shortcut:toast', 'URL copied to clipboard')
+            }
+          }
+        }
+      )
+    }
+
+    if (tab && tab.pinned && tab.pinnedUrl) {
+      template.push({
+        label: 'Reset to Pinned URL',
+        click: () => {
+          tab.url = tab.pinnedUrl!
+          const view = this.views.get(tab.id)
+          if (view && !view.webContents.isDestroyed()) {
+            void view.webContents.loadURL(tab.pinnedUrl!)
+          }
+          this.persistAndEmit()
+        }
+      })
+    }
+
+    if (tab && !tab.sleeping) {
+      template.push({
+        label: tab.muted ? 'Unmute Site' : 'Mute Site',
+        click: () => {
+          tab.muted = !tab.muted
+          const view = this.views.get(tab.id)
+          if (view && !view.webContents.isDestroyed()) {
+            view.webContents.setAudioMuted(tab.muted)
+          }
+          this.persistAndEmit()
+        }
+      })
+      if (tab.id !== this.activeTabId) {
+        template.push({
+          label: 'Sleep Tab',
+          click: () => this.sleepTab(tab.id)
+        })
+      }
+    }
+
+    if (tab) {
+      template.push(
+        { type: 'separator' },
+        {
+          label: tab.sourceId ? 'Close Active Tab' : 'Close',
+          accelerator: 'CmdOrCtrl+W',
+          click: () => this.closeTab(tab.id)
+        }
+      )
+    }
+
+    if (template.length > 0) {
+      Menu.buildFromTemplate(template).popup()
+    }
+  }
+
   private destroyTabView (tabId: string): void {
     const view = this.views.get(tabId)
     if (!view) return
@@ -1062,6 +1226,12 @@ export class BrowserManager {
     ipcMain.on('browser:openTab', (_e, url: string) => this.openTab(url, true))
     ipcMain.on('browser:openShortcut', (_e, sourceId: string, url: string, title: string) =>
       this.openPinnedShortcut(sourceId, url, title)
+    )
+    ipcMain.on(
+      'sidebar:contextMenu',
+      (_e, opts: { tabId?: string; sourceId?: string; url?: string; title?: string }) => {
+        this.showSidebarContextMenu(opts)
+      }
     )
     ipcMain.on('browser:selectTab', (_e, tabId: string) => this.activateTab(tabId))
     ipcMain.on('browser:toggleSplit', (_e, tabId: string) => this.toggleSplitTab(tabId))

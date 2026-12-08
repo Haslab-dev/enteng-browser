@@ -24,6 +24,8 @@ const api = {
   clearDownloads: () => ipcRenderer.send('downloads:clear'),
   confirmSavePassword: () => ipcRenderer.send('vault:confirmSave'),
   dismissSavePassword: () => ipcRenderer.send('vault:dismissSave'),
+  openSidebarContextMenu: (opts: { tabId?: string; sourceId?: string; url?: string; title?: string }) =>
+    ipcRenderer.send('sidebar:contextMenu', opts),
   togglePinTab: (tabId: string) => ipcRenderer.send('browser:togglePinTab', tabId),
   pinActiveToFavorites: () => ipcRenderer.send('browser:pinActiveToFavorites'),
   createSpace: (name: string) => ipcRenderer.send('browser:createSpace', name),

@@ -28,6 +28,7 @@ declare global {
       clearDownloads: () => void
       confirmSavePassword: () => void
       dismissSavePassword: () => void
+      openSidebarContextMenu: (opts: { tabId?: string; sourceId?: string; url?: string; title?: string }) => void
       togglePinTab: (tabId: string) => void
       pinActiveToFavorites: () => void
       createSpace: (name: string) => void
@@ -433,15 +434,26 @@ function render (s: AppStateSnapshot): void {
       tile.innerHTML = `<span class="fav-badge">${escapeHTML(fav.badge)}</span>`
     }
     tile.onclick = () => window.enteng.openShortcut(fav.id, fav.url, fav.title)
+    tile.oncontextmenu = (e) => {
+      e.preventDefault()
+      window.enteng.openSidebarContextMenu({ sourceId: fav.id, url: fav.url, title: fav.title })
+    }
     favoritesGridEl.appendChild(tile)
   }
 
-  // Bookmark Folders (CR-06 visual hierarchy + CR-08 drop target)
+  // Bookmark Folders (CR-06 visual hierarchy + collapsed active-items + CR-08 drop target)
   foldersListEl.innerHTML = ''
   const spaceFolders = s.folders.filter((f) => f.spaceId === s.activeSpaceId)
   for (const fld of spaceFolders) {
+    const visibleItems = fld.expanded
+      ? fld.items
+      : fld.items.filter((bm) => {
+          const lt = s.tabs.find((t) => t.spaceId === s.activeSpaceId && t.sourceId === bm.id)
+          return Boolean(lt && !lt.sleeping)
+        })
+
     const container = document.createElement('div')
-    if (fld.expanded) container.className = 'folder-group'
+    if (fld.expanded || visibleItems.length > 0) container.className = 'folder-group'
 
     const hdr = document.createElement('button')
     hdr.className = 'folder-hdr'
@@ -466,18 +478,35 @@ function render (s: AppStateSnapshot): void {
     }
     container.appendChild(hdr)
 
-    if (fld.expanded) {
-      for (const bm of fld.items) {
-        const linkedTab = s.tabs.find((t) => t.spaceId === s.activeSpaceId && t.sourceId === bm.id)
-        const isBmActive = Boolean(linkedTab && linkedTab.id === s.activeTabId)
-        const row = document.createElement('button')
-        row.className = `bm-row${isBmActive ? ' active' : ''}`
-        row.title = bm.url
-        const iconUrl = bm.favicon || faviconForURL(bm.url)
-        row.innerHTML = `${iconUrl ? `<img class="tab-favicon" src="${iconUrl}" alt="" />` : ''}<span class="tab-title">${escapeHTML(bm.title)}</span>${linkedTab?.sleeping ? '<span class="tab-tag">zzz</span>' : ''}`
-        row.onclick = () => window.enteng.openShortcut(bm.id, bm.url, bm.title)
-        container.appendChild(row)
+    for (const bm of visibleItems) {
+      const linkedTab = s.tabs.find((t) => t.spaceId === s.activeSpaceId && t.sourceId === bm.id)
+      const isBmActive = Boolean(linkedTab && linkedTab.id === s.activeTabId)
+      const isLoaded = Boolean(linkedTab && !linkedTab.sleeping)
+
+      const row = document.createElement('div')
+      row.className = `bm-row${isBmActive ? ' active' : ''}`
+      row.title = bm.url
+      const iconUrl = bm.favicon || faviconForURL(bm.url)
+      row.innerHTML = `${iconUrl ? `<img class="tab-favicon" src="${iconUrl}" alt="" />` : ''}<span class="tab-title">${escapeHTML(bm.title)}</span>`
+
+      if (isLoaded && linkedTab) {
+        const closeLinkBtn = document.createElement('button')
+        closeLinkBtn.className = 'bm-close-btn'
+        closeLinkBtn.textContent = '−'
+        closeLinkBtn.title = 'Close active link'
+        closeLinkBtn.onclick = (e) => {
+          e.stopPropagation()
+          window.enteng.closeTab(linkedTab.id)
+        }
+        row.appendChild(closeLinkBtn)
       }
+
+      row.onclick = () => window.enteng.openShortcut(bm.id, bm.url, bm.title)
+      row.oncontextmenu = (e) => {
+        e.preventDefault()
+        window.enteng.openSidebarContextMenu({ sourceId: bm.id, url: bm.url, title: bm.title })
+      }
+      container.appendChild(row)
     }
     foldersListEl.appendChild(container)
   }
@@ -513,6 +542,10 @@ function render (s: AppStateSnapshot): void {
       }
     }
     row.onclick = () => window.enteng.selectTab(tab.id)
+    row.oncontextmenu = (e) => {
+      e.preventDefault()
+      window.enteng.openSidebarContextMenu({ tabId: tab.id })
+    }
 
     if (tab.favicon && !tab.sleeping) {
       const img = document.createElement('img')
