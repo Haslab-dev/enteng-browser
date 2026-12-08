@@ -1,0 +1,49 @@
+# Changelog
+
+All notable changes to **Enteng Browser** will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [0.1.0] - 2026-12-09
+
+Initial public release of **Enteng** — a lightweight, Arc/Dia-inspired desktop browser for macOS built on Electron with aggressive RAM/CPU management, E2EE vault sync, and developer-focused daily workflows.
+
+### Added
+
+#### Security, Permissions & Privacy
+- **Site Permissions Prompt & Manager (`CR-01`):** Interactive permission popover below the address bar (*Allow*, *Block*, *Remember for this site*) for `media` (camera/mic), `geolocation`, `notifications`, and `clipboard-read`, with per-origin management and revocation in **Settings → Privacy**.
+- **SSL / Connection Security Indicator (`CR-01`):** HTTPS lock / HTTP *Not Secure* badge in the address bar with click-to-inspect connection & site-permission popover.
+- **Granular Clear Browsing Data (`CR-04`):** Select scope (*Current Space* or *All Spaces*), time range (*Last Hour*, *Last 24 Hours*, *All Time*), and data types (*Browsing History*, *HTTP Cache*, *Cookies & Site Data*).
+- **Network Ad & Tracker Blocking:** Built-in `@ghostery/adblocker-electron` integration with toolbar toggle pill and per-session engine setup.
+- **Private / Incognito Windows (`CR-06`):** `⌘⇧N` launches isolated windows with non-persistent in-memory partitions (`incognito-*`), skipping disk history and clearing cache/cookies on close, visually marked with a **Private** badge.
+
+#### Navigation, Multi-Window & Workspace Power Tools
+- **Multi-Window & Space Isolation (`CR-06`, `CR-15`):** `⌘N` multi-window support alongside isolated cookie/storage Spaces, per-Space accent color tinting, and visual Sidebar or compact Topbar tab layouts with auto-peek hover when collapsed.
+- **Little Enteng & URL Space Routing (`CR-17`):** Wildcard URL routing rules (`*jira*`, `*gitlab*`, `*youtube*`, etc.) in **Settings → Spaces** plus a lightweight frameless **Little Enteng** mini window (`840×640`) for macOS `open-url` links and `Shift+Alt+Click` (`⌘O` moves into the matched Space, `Esc` closes).
+- **Command Bar `⌘T` Omnibox & Quick Actions (`CR-05`, `CR-22`):** Debounced Google/DuckDuckGo search autocomplete (`AbortController`), fuzzy open-tab/favorite/history search, `>` Quick Actions, and a built-in safe recursive-descent **Calculator & Unit/FX Converter** (`Enter` copies result).
+- **Ctrl+Tab Visual MRU Switcher (`CR-21`):** Centered floating Most-Recently-Used tab switcher card for up to 6 tabs per Space; release `Ctrl` to switch.
+- **Split View & Peek:** Dual-pane Split View (via drag-drop or tab actions) and `Shift+Click` Peek overlay.
+- **Workspace Presets (`CR-23`):** Save a Space's open tabs and Split View pair as named presets and restore them in 1 click (respecting `maxActiveTabs`).
+- **Quick Markdown Scratchpad (`CR-22`):** Built-in `scratchpad.md` note editor with Markdown preview and side-by-side Split View support without extra Chromium renderer processes.
+
+#### Customization, Media & Capture
+- **Per-Site Page Boosts (`CR-19`):** Quick **Force Dark Filter** toggle and live custom CSS editor (`wc.insertCSS`) persisted per hostname.
+- **Built-in Area Screenshot (`CR-20`):** `⌘⇧X` / `⌘⌥S` crosshair selection capture using `WebContents.capturePage(rect)`, instant clipboard copy, and preview toast with **Save PNG** to Downloads.
+- **Reader Mode (`CR-09`):** `⌘⌥R` distraction-free article extractor with Dark, Sepia, and Light themes and adjustable font size.
+- **Auto Picture-in-Picture (`CR-08`):** Configurable toggle in **Settings → Tabs** that requests PiP for active HTML5 `<video>` playback when switching tabs and exits when returning.
+- **Tab Audio Badge (`CR-07`):** Inline speaker/mute toggle button directly on audible or muted tab rows plus floating Mini-Player.
+
+#### Downloads, Vault, Sync & Migration
+- **Full Downloads Manager (`CR-02`):** Persistent download history drawer (`⌘⇧J`) with 250ms throttled IPC progress bars, *Pause / Resume / Cancel / Open / Show in Finder / Clear Completed*.
+- **E2EE Password Vault & Auto-Save (`CR-12`, `CR-16`):** `scrypt` + `AES-256-GCM` encrypted `vault.enc` with derived key cached locally in macOS `safeStorage` (`enteng-vault.key`), form-submit *Save / Update / Never* prompt, inline autofill, and cryptographic **Strong Password Generator**.
+- **Offline-First Cross-Device Folder Sync (`CR-12`):** Sync `spaces-bookmarks.json` (LWW with tombstones), `history-<deviceId>.jsonl` (append-only incremental JSONL), `vault.enc`, and `scratchpad.md` via iCloud Drive, Syncthing, or Google Drive folders.
+- **Browser Migration:** Auto-detect and import Spaces, Bookmarks HTML, History, and Passwords CSV from Arc, Dia, Chrome, Brave, and Firefox.
+- **Bookmark & Tab Organization (`CR-07`):** Drag-and-drop reordering across Favorites, bookmark folders (with drop-position indicator), and Today tabs, plus custom folder icons/colors and inline rename.
+
+#### Developer Ergonomics, Performance & Packaging
+- **Memory & CPU Engine (`CR-18`):** `backgroundThrottling`, `process-per-site`, bounded disk cache, configurable `autoSleepMinutes` / `maxActiveTabs` / `archiveHours`, media/meeting sleep protection, and **Tab Bloat Guard** RAM/CPU warning toast.
+- **Muscle Memory & OS Integration (`CR-03`, `CR-10`, `CR-13`, `CR-14`):** `⌘1–⌘8` Favorites jump, `⌘9` last tab jump, `⌘⇧T` reopen up to 25 closed tabs per Space, per-domain zoom (`⌘+`/`⌘-`/`⌘0`), `⌘⌥I` DevTools, Print (`⌘P`), Export PDF (`⌘⇧P`), external app protocol prompt, right-click *Search / Copy Image / Save Image / Inspect Element*, and macOS `http`/`https` Default Browser registration (`CR-11`).
+- **macOS Packaging (`CR-11`):** `electron-builder` targets for macOS `dmg` and `dir` (`arm64` & `x64`) with `bun run package`, `bun run package:dir`, and `bun run install:mac`.
+
+[0.1.0]: https://github.com/Haslab-dev/enteng-browser/releases/tag/v0.1.0
