@@ -112,6 +112,11 @@ body,
   background: var(--surface-hover);
 }
 
+.fav-tile.active {
+  background: var(--surface-active);
+  border-color: rgba(255, 255, 255, 0.22);
+}
+
 .fav-icon {
   width: 18px;
   height: 18px;
@@ -178,6 +183,10 @@ body,
   padding-left: 14px;
   color: var(--text);
   font-size: 12px;
+}
+
+.bm-row.active {
+  background: var(--surface-active);
 }
 
 .tab-row.active {

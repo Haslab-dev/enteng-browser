@@ -14,6 +14,7 @@ declare global {
       }>
       importVaultCSV: () => Promise<{ imported: number }>
       openTab: (url: string) => void
+      openShortcut: (sourceId: string, url: string, title: string) => void
       selectTab: (tabId: string) => void
       toggleSplit: (tabId: string) => void
       closeTab: (tabId: string) => void
@@ -276,7 +277,7 @@ function getCommandCandidates (): CommandCandidate[] {
           group: 'Favorites',
           label: f.title,
           sub: f.url,
-          run: () => window.enteng.openTab(f.url)
+          run: () => window.enteng.openShortcut(f.id, f.url, f.title)
         })
       }
     }
@@ -395,8 +396,10 @@ function render (s: AppStateSnapshot): void {
   }
 
   for (const fav of s.favorites) {
+    const linkedTab = s.tabs.find((t) => t.spaceId === s.activeSpaceId && t.sourceId === fav.id)
+    const isFavActive = Boolean(linkedTab && linkedTab.id === s.activeTabId)
     const tile = document.createElement('button')
-    tile.className = 'fav-tile'
+    tile.className = `fav-tile${isFavActive ? ' active' : ''}`
     tile.title = fav.title
     tile.draggable = true
     tile.ondragstart = () => {
@@ -429,7 +432,7 @@ function render (s: AppStateSnapshot): void {
     } else {
       tile.innerHTML = `<span class="fav-badge">${escapeHTML(fav.badge)}</span>`
     }
-    tile.onclick = () => window.enteng.openTab(fav.url)
+    tile.onclick = () => window.enteng.openShortcut(fav.id, fav.url, fav.title)
     favoritesGridEl.appendChild(tile)
   }
 
@@ -465,21 +468,23 @@ function render (s: AppStateSnapshot): void {
 
     if (fld.expanded) {
       for (const bm of fld.items) {
+        const linkedTab = s.tabs.find((t) => t.spaceId === s.activeSpaceId && t.sourceId === bm.id)
+        const isBmActive = Boolean(linkedTab && linkedTab.id === s.activeTabId)
         const row = document.createElement('button')
-        row.className = 'bm-row'
+        row.className = `bm-row${isBmActive ? ' active' : ''}`
         row.title = bm.url
         const iconUrl = bm.favicon || faviconForURL(bm.url)
-        row.innerHTML = `${iconUrl ? `<img class="tab-favicon" src="${iconUrl}" alt="" />` : ''}<span class="tab-title">${escapeHTML(bm.title)}</span>`
-        row.onclick = () => window.enteng.openTab(bm.url)
+        row.innerHTML = `${iconUrl ? `<img class="tab-favicon" src="${iconUrl}" alt="" />` : ''}<span class="tab-title">${escapeHTML(bm.title)}</span>${linkedTab?.sleeping ? '<span class="tab-tag">zzz</span>' : ''}`
+        row.onclick = () => window.enteng.openShortcut(bm.id, bm.url, bm.title)
         container.appendChild(row)
       }
     }
     foldersListEl.appendChild(container)
   }
 
-  // Today Tabs for active Space (CR-08 DnD reorder)
+  // Today Tabs for active Space (unpinned tabs only — Favorites & Folders stay in place!)
   tabsListEl.innerHTML = ''
-  const spaceTabs = s.tabs.filter((t) => t.spaceId === s.activeSpaceId)
+  const spaceTabs = s.tabs.filter((t) => t.spaceId === s.activeSpaceId && !t.sourceId)
   for (const tab of spaceTabs) {
     const isSplit = tab.id === s.splitTabId
     const row = document.createElement('div')

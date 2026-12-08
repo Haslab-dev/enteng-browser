@@ -185,6 +185,36 @@ export class BrowserManager {
     }
   }
 
+  openPinnedShortcut (sourceId: string, rawUrl: string, title?: string): TabState {
+    const url = this.normalizeInputURL(rawUrl)
+    const existing = this.tabs.find((t) => t.spaceId === this.activeSpaceId && t.sourceId === sourceId)
+    if (existing) {
+      this.activateTab(existing.id)
+      return existing
+    }
+    const id = `tab-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
+    const tab: TabState = {
+      id,
+      spaceId: this.activeSpaceId,
+      sourceId,
+      title: title || shortTitleFromURL(url),
+      url,
+      pinned: true,
+      pinnedUrl: url,
+      sleeping: false,
+      loading: true,
+      audible: false,
+      muted: false,
+      canGoBack: false,
+      canGoForward: false,
+      scrollY: 0,
+      lastActive: Date.now()
+    }
+    this.tabs.push(tab)
+    this.activateTab(id)
+    return tab
+  }
+
   openTab (rawInput: string, focus = true): TabState {
     const url = this.normalizeInputURL(rawInput)
     const id = `tab-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
@@ -272,6 +302,27 @@ export class BrowserManager {
       if (view && !view.webContents.isDestroyed()) {
         void view.webContents.loadURL(tab.pinnedUrl)
       }
+      this.persistAndEmit()
+      return
+    }
+
+    // Pinned Favorite/Folder item: unload its WebView to sleep instead of deleting, and switch focus
+    if (tab.sourceId) {
+      if (this.splitTabId === tabId) this.splitTabId = null
+      this.destroyTabView(tab.id)
+      tab.sleeping = true
+      tab.loading = false
+      tab.audible = false
+      if (this.activeTabId === tabId) {
+        this.activeTabId = null
+        const sameSpace = this.tabs.filter((t) => t.spaceId === this.activeSpaceId && !t.sleeping && t.id !== tabId)
+        const next = sameSpace[0]
+        if (next) {
+          this.activateTab(next.id)
+          return
+        }
+      }
+      this.layoutViews()
       this.persistAndEmit()
       return
     }
@@ -1009,6 +1060,9 @@ export class BrowserManager {
     })
 
     ipcMain.on('browser:openTab', (_e, url: string) => this.openTab(url, true))
+    ipcMain.on('browser:openShortcut', (_e, sourceId: string, url: string, title: string) =>
+      this.openPinnedShortcut(sourceId, url, title)
+    )
     ipcMain.on('browser:selectTab', (_e, tabId: string) => this.activateTab(tabId))
     ipcMain.on('browser:toggleSplit', (_e, tabId: string) => this.toggleSplitTab(tabId))
     ipcMain.on('browser:closeTab', (_e, tabId: string) => this.closeTab(tabId))

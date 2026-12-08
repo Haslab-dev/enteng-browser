@@ -26,6 +26,7 @@ export interface BookmarkFolder {
 export interface TabState {
   id: string
   spaceId: string
+  sourceId?: string
   title: string
   url: string
   favicon?: string
