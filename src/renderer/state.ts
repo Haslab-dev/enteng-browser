@@ -207,7 +207,6 @@ export function syncOverlays (): void {
     ui.favPreviewOpen ||
     ui.sslPopoverOpen ||
     ui.downloadsDrawerOpen ||
-    ui.bloatToastOpen ||
     ui.boostsPopoverOpen ||
     ui.screenshotOpen ||
     ui.screenshotToastOpen ||

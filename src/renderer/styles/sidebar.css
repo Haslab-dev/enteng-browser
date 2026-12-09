@@ -191,6 +191,12 @@
   gap: 3px;
 }
 
+.folders-list {
+  max-height: 260px;
+  overflow-y: auto;
+  flex-shrink: 0;
+}
+
 .folders-list,
 .tabs-list {
   display: flex;
@@ -215,18 +221,19 @@
 .bm-row,
 .tab-row,
 .new-tab-btn {
-  height: 30px;
+  height: 32px;
   border-radius: 8px;
-  padding: 0 9px;
+  padding: 0 10px;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 9px;
   background: transparent;
   border: none;
   color: var(--text);
   cursor: pointer;
   text-align: left;
   width: 100%;
+  font-family: inherit;
   transition: background 0.13s var(--ease-out), color 0.13s var(--ease-out);
 }
 
@@ -238,7 +245,7 @@
 }
 
 .folder-hdr {
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 500;
   color: var(--text-secondary);
 }
@@ -255,9 +262,9 @@
 }
 
 .bm-row {
-  padding-left: 12px;
+  padding-left: 14px;
   color: var(--text-secondary);
-  font-size: 12.2px;
+  font-size: 12.5px;
 }
 
 .bm-row.active {
@@ -296,7 +303,10 @@
 .new-tab-btn {
   color: var(--text-muted);
   font-size: 12.5px;
-  font-weight: 450;
+  font-weight: 500;
+  margin: 4px 0;
+  padding: 6px 12px;
+  min-height: 32px;
 }
 
 .new-tab-btn:hover {

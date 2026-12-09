@@ -307,6 +307,7 @@ export class BrowserManager implements BrowserWindowController {
     const url = this.normalizeInputURL(rawUrl)
     const existing = this.tabs.find((t) => t.spaceId === this.activeSpaceId && t.sourceId === sourceId)
     if (existing) {
+      if (existing.sleeping) existing.url = rawUrl
       this.activateTab(existing.id)
       return existing
     }
@@ -735,7 +736,7 @@ export class BrowserManager implements BrowserWindowController {
     this.sleepTimer = setInterval(() => this.sleepIdleTabs(false), 30_000)
     this.refreshMemoryStats()
     this.memTimer = setInterval(() => {
-      if (this.win.isDestroyed() || this.win.isMinimized()) return
+      if (this.win.isDestroyed() || this.win.isMinimized() || !this.win.isVisible()) return
       const prev = this.lastMemory
       this.refreshMemoryStats()
       const next = this.lastMemory
@@ -983,10 +984,16 @@ export class BrowserManager implements BrowserWindowController {
     this.services.broadcastShared(this.windowId)
   }
 
+  private emitStateTimer: ReturnType<typeof setTimeout> | null = null
+
   private emitState (): void {
-    if (!this.uiView.webContents.isDestroyed()) {
-      this.uiView.webContents.send('browser:state', this.buildSnapshot())
-    }
+    if (this.emitStateTimer) return
+    this.emitStateTimer = setTimeout(() => {
+      this.emitStateTimer = null
+      if (!this.uiView.webContents.isDestroyed()) {
+        this.uiView.webContents.send('browser:state', this.buildSnapshot())
+      }
+    }, 16)
   }
 
   removeFavoriteById (favId: string): void {

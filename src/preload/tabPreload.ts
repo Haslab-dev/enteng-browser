@@ -142,10 +142,27 @@ if (navigator.mediaDevices && typeof navigator.mediaDevices.getUserMedia === 'fu
   }
 }
 
+document.addEventListener(
+  'leavepictureinpicture',
+  () => {
+    if (document.hidden) ipcRenderer.send('tab:activate-self')
+  },
+  true
+)
+
 // 4. Lightweight Password Autofill dropdown from Enteng Vault
 let autofillBox: HTMLDivElement | null = null
+let removeAutofillTimer: ReturnType<typeof setTimeout> | null = null
+
+function cancelRemoveAutofillTimer () {
+  if (removeAutofillTimer !== null) {
+    clearTimeout(removeAutofillTimer)
+    removeAutofillTimer = null
+  }
+}
 
 function removeAutofillBox () {
+  cancelRemoveAutofillTimer()
   if (autofillBox) {
     autofillBox.remove()
     autofillBox = null
@@ -169,91 +186,109 @@ function generateStrongPassword (length = 18): string {
   return out
 }
 
+async function showAutofillForInput (input: HTMLInputElement | null) {
+  if (!input || input.tagName !== 'INPUT' || input.readOnly || input.disabled) return
+  const isPass = input.type === 'password'
+  const userHint = [input.name, input.id, input.placeholder, input.getAttribute('aria-label')].filter(Boolean).join(' ')
+  const isUser =
+    input.type === 'email' ||
+    input.autocomplete === 'username' ||
+    /user|email|login|account/i.test(userHint)
+
+  if (!isPass && !isUser) return
+
+  cancelRemoveAutofillTimer()
+  const creds = (await ipcRenderer.invoke('vault:getForPage')) as CredentialPromptItem[]
+  if (document.activeElement !== input) return
+
+  const isSignupField =
+    isPass &&
+    (input.autocomplete === 'new-password' ||
+      creds.length === 0 ||
+      /register|signup|create|new/i.test(input.name || input.id || ''))
+  if ((!creds || creds.length === 0) && !isSignupField) return
+
+  removeAutofillBox()
+  const rect = input.getBoundingClientRect()
+  const box = document.createElement('div')
+  box.style.cssText = `
+    position: fixed;
+    left: ${Math.max(8, rect.left)}px;
+    top: ${Math.min(window.innerHeight - 120, rect.bottom + 4)}px;
+    z-index: 2147483647;
+    background: #1e2028;
+    color: #eceef4;
+    border: 1px solid rgba(255,255,255,0.16);
+    border-radius: 8px;
+    box-shadow: 0 10px 28px rgba(0,0,0,0.45);
+    font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+    font-size: 12px;
+    padding: 4px;
+    min-width: 210px;
+  `
+
+  for (const c of creds) {
+    const btn = document.createElement('button')
+    btn.type = 'button'
+    btn.textContent = `🔑 Fill ${c.username || '(saved user)'}`
+    btn.style.cssText = `
+      display: block; width: 100%; text-align: left;
+      background: transparent; color: #eceef4; border: none;
+      padding: 6px 10px; border-radius: 6px; cursor: pointer;
+    `
+    btn.onmousedown = (ev) => {
+      ev.preventDefault()
+      const form = input.closest('form') || document
+      const userField = form.querySelector<HTMLInputElement>(
+        'input[type="email"], input[autocomplete="username"], input[name*="user" i], input[name*="email" i], input[type="text"]'
+      )
+      const passField = form.querySelector<HTMLInputElement>('input[type="password"]')
+      if (userField && c.username) setReactSafeValue(userField, c.username)
+      if (passField) setReactSafeValue(passField, c.password)
+      removeAutofillBox()
+    }
+    box.appendChild(btn)
+  }
+
+  if (isSignupField) {
+    const genBtn = document.createElement('button')
+    genBtn.type = 'button'
+    genBtn.textContent = '✨ Generate Strong Password'
+    genBtn.style.cssText = `
+      display: block; width: 100%; text-align: left;
+      background: transparent; color: #34d399; border: none;
+      padding: 6px 10px; border-radius: 6px; cursor: pointer; font-weight: 500;
+    `
+    genBtn.onmousedown = (ev) => {
+      ev.preventDefault()
+      const pw = generateStrongPassword(18)
+      const form = input.closest('form')
+      const passFields = form ? Array.from(form.querySelectorAll<HTMLInputElement>('input[type="password"]')) : [input]
+      for (const pf of passFields) setReactSafeValue(pf, pw)
+      removeAutofillBox()
+    }
+    box.appendChild(genBtn)
+  }
+
+  ;(document.body || document.documentElement).appendChild(box)
+  autofillBox = box
+}
+
 document.addEventListener(
   'focusin',
-  async (e) => {
-    const input = e.target as HTMLInputElement | null
-    if (!input || input.tagName !== 'INPUT') return
-    const isPass = input.type === 'password'
-    const isUser =
-      input.type === 'email' ||
-      input.autocomplete === 'username' ||
-      /user|email|login/i.test(input.name || input.id || '')
+  (e) => {
+    void showAutofillForInput(e.target as HTMLInputElement | null)
+  },
+  true
+)
 
-    if (!isPass && !isUser) return
-
-    const creds = (await ipcRenderer.invoke('vault:getForPage')) as CredentialPromptItem[]
-    const isSignupField =
-      isPass &&
-      (input.autocomplete === 'new-password' ||
-        creds.length === 0 ||
-        /register|signup|create|new/i.test(input.name || input.id || ''))
-    if ((!creds || creds.length === 0) && !isSignupField) return
-
-    removeAutofillBox()
-    const rect = input.getBoundingClientRect()
-    const box = document.createElement('div')
-    box.style.cssText = `
-      position: fixed;
-      left: ${Math.max(8, rect.left)}px;
-      top: ${Math.min(window.innerHeight - 120, rect.bottom + 4)}px;
-      z-index: 2147483647;
-      background: #1e2028;
-      color: #eceef4;
-      border: 1px solid rgba(255,255,255,0.16);
-      border-radius: 8px;
-      box-shadow: 0 10px 28px rgba(0,0,0,0.45);
-      font-family: -apple-system, BlinkMacSystemFont, sans-serif;
-      font-size: 12px;
-      padding: 4px;
-      min-width: 210px;
-    `
-
-    for (const c of creds) {
-      const btn = document.createElement('button')
-      btn.type = 'button'
-      btn.textContent = `🔑 Fill ${c.username || '(saved user)'}`
-      btn.style.cssText = `
-        display: block; width: 100%; text-align: left;
-        background: transparent; color: #eceef4; border: none;
-        padding: 6px 10px; border-radius: 6px; cursor: pointer;
-      `
-      btn.onmousedown = (ev) => {
-        ev.preventDefault()
-        const form = input.closest('form') || document
-        const userField = form.querySelector<HTMLInputElement>(
-          'input[type="email"], input[autocomplete="username"], input[name*="user" i], input[name*="email" i], input[type="text"]'
-        )
-        const passField = form.querySelector<HTMLInputElement>('input[type="password"]')
-        if (userField && c.username) setReactSafeValue(userField, c.username)
-        if (passField) setReactSafeValue(passField, c.password)
-        removeAutofillBox()
-      }
-      box.appendChild(btn)
+document.addEventListener(
+  'click',
+  (e) => {
+    const target = e.target as HTMLInputElement | null
+    if (target && target.tagName === 'INPUT' && document.activeElement === target && !autofillBox) {
+      void showAutofillForInput(target)
     }
-
-    if (isSignupField) {
-      const genBtn = document.createElement('button')
-      genBtn.type = 'button'
-      genBtn.textContent = '✨ Generate Strong Password'
-      genBtn.style.cssText = `
-        display: block; width: 100%; text-align: left;
-        background: transparent; color: #34d399; border: none;
-        padding: 6px 10px; border-radius: 6px; cursor: pointer; font-weight: 500;
-      `
-      genBtn.onmousedown = (ev) => {
-        ev.preventDefault()
-        const pw = generateStrongPassword(18)
-        const form = input.closest('form')
-        const passFields = form ? Array.from(form.querySelectorAll<HTMLInputElement>('input[type="password"]')) : [input]
-        for (const pf of passFields) setReactSafeValue(pf, pw)
-        removeAutofillBox()
-      }
-      box.appendChild(genBtn)
-    }
-
-    document.body.appendChild(box)
-    autofillBox = box
   },
   true
 )
@@ -261,7 +296,8 @@ document.addEventListener(
 document.addEventListener(
   'focusout',
   () => {
-    setTimeout(removeAutofillBox, 150)
+    cancelRemoveAutofillTimer()
+    removeAutofillTimer = setTimeout(removeAutofillBox, 150)
   },
   true
 )

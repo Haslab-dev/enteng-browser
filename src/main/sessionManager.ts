@@ -8,7 +8,9 @@ const PASSIVE_PERMISSIONS = new Set([
   'speaker-selection',
   'fullscreen',
   'pointerLock',
-  'idle-detection'
+  'idle-detection',
+  'automatic-picture-in-picture',
+  'picture-in-picture'
 ])
 
 const PROMPTED_PERMISSIONS = new Set([

@@ -110,6 +110,17 @@ function registerSearchAndWindowIPC (services: SharedServices, resolveBm: Resolv
       bm?.persistAndEmit()
     }
   })
+  ipcMain.on('tab:activate-self', (e) => {
+    const bm = resolveBm(e.sender.id)
+    if (!bm) return
+    for (const [tabId, view] of bm.views.entries()) {
+      if (!view.webContents.isDestroyed() && view.webContents.id === e.sender.id) {
+        bm.activateTab(tabId)
+        break
+      }
+    }
+  })
+
   ipcMain.on('tab:leftEdgeHover', (e) => {
     const bm = resolveBm(e.sender.id)
     if (bm && services.shared.settings.tabLayout !== 'topbar' && !services.shared.settings.sidebarVisible && !bm.overlayOpen) {

@@ -91,6 +91,30 @@ export class FaviconCache {
     await Promise.all(Array.from({ length: Math.min(CONCURRENCY, toFetch.length) }, () => worker()))
     if (changed) onUpdated()
   }
+
+  async cacheFromUrl (pageUrl: string, iconUrl: string): Promise<string | undefined> {
+    const host = hostFromUrl(pageUrl)
+    if (!host) return undefined
+    if (!iconUrl || iconUrl.startsWith('data:') || this.inFlight.has(host)) return undefined
+
+    this.inFlight.add(host)
+    try {
+      const res = await fetch(iconUrl)
+      if (!res.ok) return undefined
+      const arr = new Uint8Array(await res.arrayBuffer())
+      if (arr.byteLength <= 0) return undefined
+      const file = path.join(this.cacheDir, `${sanitizeHost(host)}.png`)
+      await fs.promises.writeFile(file, arr)
+      const mime = res.headers.get('content-type')?.split(';')[0]?.trim() || 'image/png'
+      const dataUrl = `data:${mime};base64,${Buffer.from(arr).toString('base64')}`
+      this.memCache.set(host, dataUrl)
+      return dataUrl
+    } catch {
+      return undefined
+    } finally {
+      this.inFlight.delete(host)
+    }
+  }
 }
 
 function hostFromUrl (rawUrl: string): string | null {

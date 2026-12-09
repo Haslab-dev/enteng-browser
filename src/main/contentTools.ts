@@ -77,6 +77,40 @@ export async function handleExternalProtocol (rawUrl: string): Promise<boolean> 
 }
 
 /** Request or exit HTML5 Picture-in-Picture when switching tabs with active video playback. */
+export async function togglePip (view: WebContentsView): Promise<boolean> {
+  if (view.webContents.isDestroyed()) return false
+  const url = view.webContents.getURL()
+  if (!url || (!url.startsWith('https://') && !url.startsWith('http://'))) return false
+
+  const script = `(async () => {
+    if (document.pictureInPictureElement) {
+      try { await document.exitPictureInPicture(); return true; } catch { return false; }
+    }
+    if (!document.pictureInPictureEnabled) return false;
+    const collectVideos = (doc) => {
+      const list = Array.from(doc.querySelectorAll('video'));
+      for (const frame of Array.from(doc.querySelectorAll('iframe'))) {
+        try {
+          if (frame.contentDocument) list.push(...collectVideos(frame.contentDocument));
+        } catch {}
+      }
+      return list;
+    };
+    const vids = collectVideos(document).filter((v) =>
+      !v.paused && !v.ended && v.readyState >= 2 && v.videoWidth > 0
+    );
+    if (vids.length === 0) return false;
+    vids.sort((a, b) => b.videoWidth * b.videoHeight - a.videoWidth * a.videoHeight);
+    try { await vids[0].requestPictureInPicture(); return true; } catch { return false; }
+  })()`
+
+  try {
+    return Boolean(await view.webContents.executeJavaScript(script, true))
+  } catch {
+    return false
+  }
+}
+
 export async function tryAutoPip (view: WebContentsView, enter: boolean, enabled: boolean): Promise<void> {
   if (!enabled || view.webContents.isDestroyed()) return
   const url = view.webContents.getURL()
@@ -86,21 +120,33 @@ export async function tryAutoPip (view: WebContentsView, enter: boolean, enabled
     ? `(async () => {
         if (!document.pictureInPictureEnabled || document.pictureInPictureElement) return false;
         const vids = Array.from(document.querySelectorAll('video')).filter((v) =>
-          !v.paused && !v.ended && v.readyState >= 2 && !v.disablePictureInPicture && v.videoWidth > 0
+          !v.paused && !v.ended && v.readyState >= 2 && v.videoWidth > 0
         );
         if (vids.length === 0) return false;
         vids.sort((a, b) => b.videoWidth * b.videoHeight - a.videoWidth * a.videoHeight);
-        try { await vids[0].requestPictureInPicture(); return true; } catch { return false; }
+        for (const v of vids) {
+          try {
+            v.disablePictureInPicture = false;
+            await v.requestPictureInPicture();
+            return true;
+          } catch {}
+        }
+        return false;
       })()`
     : `(async () => {
         if (!document.pictureInPictureElement) return false;
         try { await document.exitPictureInPicture(); return true; } catch { return false; }
       })()`
 
-  try {
-    await view.webContents.executeJavaScript(script, true)
-  } catch {
-    // Chromium media policy / Permissions-Policy may decline automated PiP
+  const frames = view.webContents.mainFrame?.framesInSubtree || [view.webContents.mainFrame]
+  for (const frame of frames) {
+    if (!frame) continue
+    try {
+      const ok = await frame.executeJavaScript(script, true)
+      if (ok) return
+    } catch {
+      // ignore frame errors
+    }
   }
 }
 

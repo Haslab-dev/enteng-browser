@@ -10,6 +10,7 @@ import { BrowserManager, createSharedServices, SharedServices } from './viewMana
 
 app.setName('Enteng')
 app.commandLine.appendSwitch('disable-blink-features', 'AutomationControlled')
+app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required')
 // CR-01: Pure Chrome User-Agent globally (prevents Electron/Enteng leaks in UA & Client Hints)
 const chromeVer = process.versions.chrome || '136.0.0.0'
 app.userAgentFallback = `Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${chromeVer} Safari/537.36`

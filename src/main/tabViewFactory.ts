@@ -88,7 +88,8 @@ export function createTabWebContentsView (
     if (!bm.isPrivate) bm.services.history.recordVisit(url, tab.title)
     bm.persistAndEmit()
   })
-  wc.on('did-navigate-in-page', (_e, url) => {
+  wc.on('did-navigate-in-page', (_e, url, isMainFrame) => {
+    if (!isMainFrame) return
     tab.url = url
     tab.canGoBack = wc.navigationHistory.canGoBack()
     tab.canGoForward = wc.navigationHistory.canGoForward()
@@ -104,6 +105,16 @@ export function createTabWebContentsView (
   wc.on('page-favicon-updated', (_e, favicons) => {
     if (favicons.length > 0) {
       tab.favicon = favicons[0]
+      void bm.services.faviconCache.cacheFromUrl(tab.url, favicons[0]).then((dataUrl) => {
+        if (dataUrl) {
+          tab.favicon = dataUrl
+          if (tab.sourceId) {
+            const fav = bm.services.shared.favorites.find((f) => f.id === tab.sourceId)
+            if (fav) fav.favicon = dataUrl
+          }
+          bm.persistAndEmit()
+        }
+      })
       if (tab.sourceId) {
         const fav = bm.services.shared.favorites.find((f) => f.id === tab.sourceId)
         if (fav) fav.favicon = favicons[0]
