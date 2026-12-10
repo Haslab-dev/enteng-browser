@@ -423,6 +423,33 @@ function renderTodayTabs (s: AppStateSnapshot): void {
   }
 }
 
+// CR-001: cheap structural signature — skips the full sidebar DOM rebuild when
+// an unrelated state push arrives (memory stats, downloads, permissions, other spaces).
+let lastSidebarSig = ''
+function sidebarSignature (s: AppStateSnapshot, isTopbarMode: boolean): string {
+  const parts = [
+    s.activeSpaceId || '',
+    s.activeTabId || '',
+    s.splitTabId || '',
+    isTopbarMode ? 'T' : 'S',
+    s.miniPlayerTab ? `${s.miniPlayerTab.id}${s.miniPlayerTab.muted ? 'm' : ''}` : '',
+    ui.renamingFolderId || ''
+  ]
+  for (const f of s.favorites) parts.push(`${f.id}\u0001${f.title}\u0001${f.url}\u0001${f.favicon ? 1 : 0}`)
+  for (const fld of s.folders) {
+    if (fld.spaceId !== s.activeSpaceId) continue
+    parts.push(`${fld.id}\u0001${fld.name}\u0001${fld.expanded ? 1 : 0}\u0001${fld.color || ''}\u0001${fld.icon || ''}`)
+    for (const it of fld.items) parts.push(`${it.id}\u0001${it.title}\u0001${it.url}\u0001${it.favicon ? 1 : 0}`)
+  }
+  for (const t of s.tabs) {
+    if (t.spaceId !== s.activeSpaceId) continue
+    parts.push(
+      `${t.id}\u0001${t.sourceId || ''}\u0001${t.title}\u0001${t.url}\u0001${t.loading ? 1 : 0}\u0001${t.sleeping ? 1 : 0}\u0001${t.audible ? 1 : 0}\u0001${t.muted ? 1 : 0}\u0001${t.pinned ? 1 : 0}\u0001${t.protectedReason || ''}\u0001${t.favicon ? 1 : 0}`
+    )
+  }
+  return parts.join('\u0002')
+}
+
 export function renderSidebarAndSpaces (s: AppStateSnapshot, onRenderSelf: (snap: AppStateSnapshot) => void): void {
   const isTopbarMode = s.settings.tabLayout === 'topbar'
   const showSidebar = !isTopbarMode && s.settings.sidebarVisible
@@ -454,12 +481,23 @@ export function renderSidebarAndSpaces (s: AppStateSnapshot, onRenderSelf: (snap
       : `${activeSpace.name} Space`
     const tint = s.isPrivate ? '#1b1724' : extendTint ? hexToRgba(activeSpace.accent, 0.085) : '#18191d'
     document.documentElement.style.setProperty('--sidebar-tint', tint)
+    // CR-001: Arc-style whole-window immersion — wash the canvas region too
+    const mainTint = s.isPrivate
+      ? 'rgba(88, 60, 170, 0.10)'
+      : extendTint
+        ? hexToRgba(activeSpace.accent, 0.045)
+        : 'transparent'
+    document.documentElement.style.setProperty('--main-tint', mainTint)
   }
 
-  renderFavoritesGrid(s)
-  if (isTopbarMode) renderTopbarStrip(s)
-  renderFolders(s, onRenderSelf)
-  renderTodayTabs(s)
+  const sig = sidebarSignature(s, isTopbarMode)
+  if (sig !== lastSidebarSig) {
+    lastSidebarSig = sig
+    renderFavoritesGrid(s)
+    if (isTopbarMode) renderTopbarStrip(s)
+    renderFolders(s, onRenderSelf)
+    renderTodayTabs(s)
+  }
 
   if (s.miniPlayerTab) {
     const mp = s.miniPlayerTab

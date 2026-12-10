@@ -58,7 +58,9 @@ export class BrowserManager implements BrowserWindowController {
   private closedTabs: TabState[] = []
   readonly views = new Map<string, WebContentsView>()
   private peekView: WebContentsView | null = null
-  private peekUrl: string | null = null
+  // CR-001: public — shortcutHandler reads this on the keystroke hot path
+  // (before-input-event) instead of paying a full buildSnapshot() per key.
+  peekUrl: string | null = null
   pendingSaveCredential: PendingCredentialPrompt | null = null
   pendingPermissionQueue: PendingPermissionEntry[] = []
   overlayOpen = false
@@ -979,7 +981,8 @@ export class BrowserManager implements BrowserWindowController {
 
   persistAndEmit (): void {
     if (!this.isPrivate) this.services.saveSharedState(this)
-    this.refreshMemoryStats()
+    // CR-001: memory stats are owned by the 6s memTimer; getAppMetrics() here
+    // ran a full per-tab OS-process scan on every favicon/title/audio event.
     this.emitState()
     this.services.broadcastShared(this.windowId)
   }
@@ -993,7 +996,7 @@ export class BrowserManager implements BrowserWindowController {
       if (!this.uiView.webContents.isDestroyed()) {
         this.uiView.webContents.send('browser:state', this.buildSnapshot())
       }
-    }, 16)
+    }, 90) // CR-001: 16ms throttling snapshotted up to 60x/s during page-load churn
   }
 
   removeFavoriteById (favId: string): void {

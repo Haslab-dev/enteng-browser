@@ -7,6 +7,8 @@
   min-width: 0;
   padding-right: 6px;
   padding-bottom: 6px;
+  background: var(--main-tint, transparent); /* CR-001: Space tint immersion */
+  transition: background 0.35s var(--ease-out);
 }
 
 #main.no-sidebar {

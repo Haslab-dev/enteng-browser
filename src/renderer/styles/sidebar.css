@@ -384,12 +384,18 @@
 }
 
 .tab-actions {
-  display: none;
+  display: flex;
   gap: 2px;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.14s var(--ease-out); /* CR-001: fade instead of display swap (no layout thrash) */
 }
 
 .tab-row:hover .tab-actions {
-  display: flex;
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
 }
 
 .tab-mini-btn {

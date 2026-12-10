@@ -80,7 +80,7 @@ function render (s: AppStateSnapshot): void {
 
   renderSidebarAndSpaces(s, render)
   renderToolbars(s, activeTab, splitTab)
-  renderSettingsState(s)
+  if (ui.settingsOpen) renderSettingsState(s) // CR-001: skip while modal is closed
   updateMemoryUI(s.memory)
 
   if (s.peekUrl) {

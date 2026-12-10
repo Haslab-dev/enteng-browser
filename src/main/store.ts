@@ -180,7 +180,7 @@ export class StateStore {
       const dir = path.dirname(this.filePath)
       fs.mkdirSync(dir, { recursive: true })
       const tmpPath = `${this.filePath}.tmp`
-      fs.writeFileSync(tmpPath, JSON.stringify(data, null, 2), 'utf-8')
+      fs.writeFileSync(tmpPath, JSON.stringify(data), 'utf-8') // CR-001: compact JSON — pretty-print inflated stringify time & file size
       fs.renameSync(tmpPath, this.filePath)
     } catch (err) {
       console.warn('[store] failed to save state:', err)

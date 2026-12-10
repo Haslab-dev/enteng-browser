@@ -135,6 +135,8 @@ export interface BrowserWindowController {
   moveBookmarkToFolder(fromFolderId: string, itemId: string, toFolderId: string): void
   normalizeInputURL(raw: string): string
   snapshotForPersist(): PersistedData
+  /** CR-001: direct read for the shortcutHandler keystroke hot path (no buildSnapshot()). */
+  peekUrl: string | null
   buildSnapshot(): import('../shared/types').AppStateSnapshot
   showSidebarContextMenu(opts: SidebarContextMenuOpts): void
   showFolderContextMenu(folderId: string): void

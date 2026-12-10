@@ -235,6 +235,7 @@ function renderPermissionsSettings (perms: Record<string, Record<string, 'allow'
 }
 
 export function renderSettingsState (s: AppStateSnapshot): void {
+  if (!ui.settingsOpen) return // CR-001: four full list rebuilds per push even while hidden — gate on visibility
   const isTopbarMode = s.settings.tabLayout === 'topbar'
   const extendTint = s.settings.extendTint !== false
   const autoPip = s.settings.autoPipEnabled !== false

@@ -664,3 +664,30 @@ kbd {
     animation-duration: 0.01ms !important;
   }
 }
+
+/* ============ CR-001: Arc-style entrance motion ============ */
+@keyframes egFadeIn {
+  from { opacity: 0; }
+}
+
+@keyframes egPopIn {
+  from {
+    opacity: 0;
+    transform: scale(0.97) translateY(-6px);
+  }
+}
+
+.overlay,
+#settings-overlay {
+  animation: egFadeIn 0.18s var(--ease-out);
+}
+
+.cmd-modal,
+.preset-modal,
+.find-bar,
+.save-pass-modal,
+.mru-switcher,
+.boosts-popover,
+.space-popover {
+  animation: egPopIn 0.17s var(--ease-out);
+}

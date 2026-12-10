@@ -19,6 +19,7 @@ app.commandLine.appendSwitch('process-per-site')
 app.commandLine.appendSwitch('disk-cache-size', '104857600')
 app.commandLine.appendSwitch('media-cache-size', '52428800')
 app.commandLine.appendSwitch('enable-features', 'BackForwardCache')
+app.commandLine.appendSwitch('renderer-process-limit', '8') // CR-001: bound renderer spawns on heavy tab sessions
 
 let services: SharedServices | null = null
 let windowSeq = 0

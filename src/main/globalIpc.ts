@@ -746,16 +746,29 @@ function registerWebContentsIPC (services: SharedServices, resolveBm: ResolveBm)
   })
   ipcMain.on('peek:close', (e) => resolveBm(e.sender.id)?.closePeek())
   ipcMain.on('peek:expand', (e) => resolveBm(e.sender.id)?.expandPeekToTab())
+  // CR-001: tab:scrollY fires continuously while scrolling — coalesce the
+  // (resolveBm + views scan + tabs.find) lookup to ~5Hz per sender, keeping the latest value.
+  const scrollPending = new Map<number, { y: number; timer: ReturnType<typeof setTimeout> }>()
   ipcMain.on('tab:scrollY', (e, y: number) => {
-    const bm = resolveBm(e.sender.id)
-    if (!bm) return
-    for (const [id, view] of bm.views.entries()) {
-      if (view.webContents.id === e.sender.id) {
-        const tab = bm.tabs.find((t) => t.id === id)
-        if (tab) tab.scrollY = y
-        break
-      }
+    const pending = scrollPending.get(e.sender.id)
+    if (pending) {
+      pending.y = y
+      return
     }
+    const entry: { y: number; timer: ReturnType<typeof setTimeout> } = { y, timer: null as unknown as ReturnType<typeof setTimeout> }
+    entry.timer = setTimeout(() => {
+      scrollPending.delete(e.sender.id)
+      const bm = resolveBm(e.sender.id)
+      if (!bm) return
+      for (const [id, view] of bm.views.entries()) {
+        if (view.webContents.id === e.sender.id) {
+          const tab = bm.tabs.find((t) => t.id === id)
+          if (tab) tab.scrollY = entry.y
+          break
+        }
+      }
+    }, 200)
+    scrollPending.set(e.sender.id, entry)
   })
   ipcMain.on('tab:mediaCapture', (e, capturing: boolean) => {
     const bm = resolveBm(e.sender.id)

@@ -10,6 +10,10 @@ export function hostFromUrl (rawUrl: string): string | null {
   }
 }
 
+// CR-001: compiled wildcard regexes are cached per pattern — matchSpaceForUrl
+// runs on every navigation and previously recompiled (and double-tested) regexes.
+const ruleRegexCache = new Map<string, RegExp>()
+
 export function matchSpaceForUrl (
   rawUrl: string,
   rules: UrlRoutingRule[],
@@ -22,9 +26,14 @@ export function matchSpaceForUrl (
     if (!pat) continue
     let matched = false
     if (pat.includes('*') || pat.includes('?')) {
-      const escaped = pat.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.')
-      const re = new RegExp(`^${escaped}$`, 'i')
-      matched = re.test(lowerUrl) || re.test(host) || new RegExp(escaped, 'i').test(lowerUrl)
+      let re = ruleRegexCache.get(pat)
+      if (!re) {
+        const escaped = pat.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.')
+        re = new RegExp(`^${escaped}$`, 'i')
+        if (ruleRegexCache.size >= 512) ruleRegexCache.clear()
+        ruleRegexCache.set(pat, re)
+      }
+      matched = re.test(lowerUrl) || re.test(host)
     } else {
       matched = lowerUrl.includes(pat) || host.includes(pat)
     }

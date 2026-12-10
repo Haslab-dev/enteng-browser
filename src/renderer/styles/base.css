@@ -89,3 +89,11 @@ body,
   background: transparent;
 }
 
+/* CR-001 fix: while a live page view is on screen, the canvas region must never
+   paint — hover previews set overlayOpen which lifts this UI layer above the
+   page's WebContentsView, and the Space tint would blank it. */
+#app.has-live-tab #main {
+  background: transparent;
+  transition: none;
+}
+
