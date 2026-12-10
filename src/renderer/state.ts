@@ -197,7 +197,13 @@ export function showToast (msg: string): void {
 export function syncOverlays (): void {
   const hasPassBanner = Boolean(ui.state?.pendingSaveCredential)
   const hasPermPrompt = Boolean(ui.state?.pendingPermission)
+  // CR-2026.12-PLATFORM-01 WS-02: the crash card lives in the UI layer, which the
+  // main process paints above page views. Raise it whenever the active tab is dead
+  // or frozen, otherwise a blank WebContentsView would cover the recovery card.
+  const activeTab = ui.state?.tabs.find((t) => t.id === ui.state?.activeTabId)
+  const hasCrashOverlay = Boolean(activeTab && (activeTab.crashed || activeTab.unresponsive))
   const needsUiTop =
+    hasCrashOverlay ||
     ui.commandBarOpen ||
     ui.findBarOpen ||
     ui.settingsOpen ||
@@ -242,15 +248,6 @@ export function faviconForURL (rawUrl: string): string | null {
   } catch {
     return null
   }
-}
-
-export function hexToRgba (hex: string, alpha: number): string {
-  const clean = hex.replace('#', '')
-  if (clean.length !== 6) return 'rgb(24, 25, 29)'
-  const r = parseInt(clean.slice(0, 2), 16)
-  const g = parseInt(clean.slice(2, 4), 16)
-  const b = parseInt(clean.slice(4, 6), 16)
-  return `rgb(${Math.round(24 * (1 - alpha) + r * alpha)}, ${Math.round(25 * (1 - alpha) + g * alpha)}, ${Math.round(29 * (1 - alpha) + b * alpha)})`
 }
 
 export function formatBytes (bytes: number): string {

@@ -32,6 +32,22 @@ const setMemSummaryEl = $<HTMLElement>('set-mem-summary')
 const peekOverlayEl = $<HTMLElement>('peek-overlay')
 const peekUrlEl = $<HTMLElement>('peek-url')
 const permPopoverEl = $<HTMLElement>('perm-popover')
+// CR-2026.12-PLATFORM-01 WS-02: crash / hang recovery overlay
+const crashOverlayEl = $<HTMLElement>('crash-overlay')
+const crashTitleEl = $<HTMLElement>('crash-title')
+const crashDescEl = $<HTMLElement>('crash-desc')
+const crashReloadBtn = $<HTMLButtonElement>('crash-reload-btn')
+const crashCloseBtn = $<HTMLButtonElement>('crash-close-btn')
+
+// CR-2026.12-PLATFORM-01 WS-02: recovery actions for a dead/frozen tab.
+crashReloadBtn.onclick = () => {
+  const tabId = ui.state?.activeTabId
+  if (tabId) window.enteng.reload(tabId)
+}
+crashCloseBtn.onclick = () => {
+  const tabId = ui.state?.activeTabId
+  if (tabId) window.enteng.closeTab(tabId)
+}
 const permPopTitleEl = $<HTMLElement>('perm-pop-title')
 const permRememberChkEl = $<HTMLInputElement>('perm-remember-chk')
 const emptySearchFormEl = $<HTMLFormElement>('empty-search-form')
@@ -64,14 +80,38 @@ function updateMemoryUI (mem: MemoryStats): void {
   setMemSummaryEl.textContent = `${mem.activeTabs} active · ${mem.sleepingTabs} sleeping · ${mem.totalMemoryMB} MB total`
 }
 
+function applyTheme (s: AppStateSnapshot): void {
+  // CR-2026.12-PLATFORM-01 WS-01: swap the CSS palette when the OS appearance
+  // changes. Falls back to dark so older snapshots keep the original look.
+  const theme = s.resolvedTheme === 'light' ? 'light' : 'dark'
+  if (document.documentElement.dataset.theme !== theme) {
+    document.documentElement.dataset.theme = theme
+  }
+}
+
 function render (s: AppStateSnapshot): void {
   ui.state = s
+  applyTheme(s)
   if (ui.readerOpen && s.activeTabId !== ui.readerTabId) {
     closeReaderMode()
   }
 
   const activeTab = s.tabs.find((t) => t.id === s.activeTabId)
   const splitTab = s.splitTabId && s.splitTabId !== s.activeTabId ? s.tabs.find((t) => t.id === s.splitTabId) : undefined
+
+  // CR-2026.12-PLATFORM-01 WS-02: show the recovery card when the active tab's
+  // renderer died or froze, instead of leaving an unexplained blank view.
+  if (activeTab && (activeTab.crashed || activeTab.unresponsive)) {
+    crashTitleEl.textContent = activeTab.crashed
+      ? 'This page stopped working'
+      : 'This page is not responding'
+    crashDescEl.textContent = activeTab.crashed
+      ? `${activeTab.title || activeTab.url} crashed. Reload to try again.`
+      : `${activeTab.title || activeTab.url} is taking too long. You can reload it now.`
+    crashOverlayEl.classList.remove('hidden')
+  } else {
+    crashOverlayEl.classList.add('hidden')
+  }
 
   $<HTMLElement>('empty-view').classList.toggle(
     'hidden',

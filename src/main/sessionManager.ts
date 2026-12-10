@@ -116,6 +116,17 @@ export class SessionManager {
     }
     this.configured.add(partition)
 
+    // CR-2026.12-PLATFORM-01 WS-03: enable spellcheck for tab sessions. Only the
+    // OS locale dictionary is loaded so memory stays bounded; app chrome inputs
+    // keep spellcheck="false" and are unaffected.
+    try {
+      sess.setSpellCheckerEnabled(true)
+      const locale = app.getLocale() || 'en-US'
+      sess.setSpellCheckerLanguages([locale])
+    } catch (err) {
+      console.warn('[session] spellcheck setup failed:', err)
+    }
+
     // CR-01: Sanitize User-Agent & Sec-CH-UA Client Hints
     const chromeVer = process.versions.chrome || '136.0.0.0'
     const majorVer = chromeVer.split('.')[0] || '136'

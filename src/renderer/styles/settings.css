@@ -3,8 +3,8 @@
   width: 740px;
   max-width: 92vw;
   height: 520px;
-  background: #212226;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: var(--elev-4);
+  border: 1px solid var(--w012);
   border-radius: 14px;
   box-shadow: 0 28px 68px rgba(0, 0, 0, 0.72);
   display: flex;
@@ -14,7 +14,7 @@
 
 .settings-nav {
   width: 196px;
-  background: #1a1b1e;
+  background: var(--elev-0);
   border-right: 1px solid var(--border);
   padding: 18px 10px;
   display: flex;
@@ -83,8 +83,8 @@
 .settings-nav-arrows {
   display: flex;
   align-items: center;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: var(--w006);
+  border: 1px solid var(--w008);
   border-radius: 999px;
   padding: 2px;
 }
@@ -128,7 +128,7 @@
 }
 
 .scard {
-  background: rgba(255, 255, 255, 0.04);
+  background: var(--w004);
   border: 1px solid var(--border);
   border-radius: 12px;
   overflow: hidden;
@@ -140,7 +140,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 14px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  border-bottom: 1px solid var(--w006);
 }
 
 .srow:last-child {
@@ -185,7 +185,7 @@
   height: 28px;
   border-radius: 7px;
   border: 1px solid var(--border-strong);
-  background: #2b2c31;
+  background: var(--elev-7);
   color: var(--text);
   padding: 0 8px;
   font-size: 12px;
@@ -216,7 +216,7 @@
   height: 22px;
   border-radius: 999px;
   border: none;
-  background: rgba(255, 255, 255, 0.16);
+  background: var(--w016);
   padding: 2px;
   cursor: pointer;
   display: flex;
@@ -246,7 +246,7 @@
 /* Segmented Pill Group */
 .seg-group {
   display: flex;
-  background: rgba(255, 255, 255, 0.05);
+  background: var(--w005);
   border: 1px solid var(--border);
   border-radius: 8px;
   padding: 2px;
@@ -270,7 +270,7 @@
 
 
 .seg-btn.active {
-  background: rgba(255, 255, 255, 0.14);
+  background: var(--w014);
   color: var(--text);
   font-weight: 500;
 }
@@ -306,8 +306,8 @@
   width: 82px;
   height: 54px;
   border-radius: 9px;
-  background: #2f3137;
-  color: #18191d;
+  background: var(--thumb-bg);
+  color: var(--thumb-ink);
   border: 2px solid transparent;
   padding: 5px;
   overflow: hidden;
@@ -322,12 +322,12 @@
 .thumb-topbar {
   flex-direction: column;
   gap: 4px;
-  background: linear-gradient(180deg, #3b6fd8 0%, #3b6fd8 30%, #23252c 30%, #23252c 100%);
+  background: linear-gradient(180deg, #3b6fd8 0%, #3b6fd8 30%, var(--thumb-bg) 30%, var(--thumb-bg) 100%);
 }
 
 .thumb-sidebar {
   gap: 4px;
-  background: linear-gradient(90deg, #3b6fd8 0%, #3b6fd8 34%, #23252c 34%, #23252c 100%);
+  background: linear-gradient(90deg, #3b6fd8 0%, #3b6fd8 34%, var(--thumb-bg) 34%, var(--thumb-bg) 100%);
 }
 
 .lt-dots {
@@ -339,7 +339,7 @@
   width: 3px;
   height: 3px;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.85);
+  background: var(--w085);
 }
 
 .lt-strip {
@@ -352,14 +352,14 @@
   width: 18px;
   height: 4px;
   border-radius: 2px;
-  background: #ffffff;
+  background: var(--thumb-strong);
 }
 
 .lt-tab {
   width: 14px;
   height: 4px;
   border-radius: 2px;
-  background: rgba(255, 255, 255, 0.45);
+  background: var(--w045);
 }
 
 .lt-side {
@@ -373,12 +373,12 @@
   width: 18px;
   height: 4px;
   border-radius: 2px;
-  background: rgba(255, 255, 255, 0.75);
+  background: var(--w075);
 }
 
 .lt-bar.short {
   width: 13px;
-  background: rgba(255, 255, 255, 0.45);
+  background: var(--w045);
 }
 
 .lt-body {
@@ -427,7 +427,7 @@
   gap: 10px;
   cursor: pointer;
   text-align: left;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  border-bottom: 1px solid var(--w006);
 }
 
 .vault-row:last-child {
@@ -507,7 +507,7 @@
 }
 
 .space-swatch.active {
-  border-color: #ffffff;
+  border-color: var(--thumb-strong);
   transform: scale(1.1);
 }
 

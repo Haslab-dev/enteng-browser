@@ -1,4 +1,4 @@
-import { ClipboardItem, WebContents, WebContentsView, app, BaseWindow, clipboard, dialog } from 'electron'
+import { ClipboardItem, WebContents, WebContentsView, app, BaseWindow, clipboard, dialog, nativeTheme } from 'electron'
 import * as fs from 'fs'
 import * as path from 'path'
 import {
@@ -952,6 +952,8 @@ export class BrowserManager implements BrowserWindowController {
       windowId: this.windowId,
       isPrivate: this.isPrivate,
       isDefaultBrowser: app.isDefaultProtocolClient('https'),
+      // CR-2026.12-PLATFORM-01 WS-01: concrete palette for the renderer.
+      resolvedTheme: nativeTheme.shouldUseDarkColors ? 'dark' : 'light',
       spaces: this.spaces,
       activeSpaceId: this.activeSpaceId,
       favorites: this.favorites,

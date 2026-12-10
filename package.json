@@ -10,7 +10,10 @@
     "protocols": [
       {
         "name": "Web URL",
-        "schemes": ["http", "https"]
+        "schemes": [
+          "http",
+          "https"
+        ]
       }
     ],
     "directories": {
@@ -30,8 +33,20 @@
       "category": "public.app-category.productivity",
       "identity": null,
       "target": [
-        { "target": "dmg", "arch": ["arm64", "x64"] },
-        { "target": "dir", "arch": ["arm64", "x64"] }
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        },
+        {
+          "target": "dir",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
       ],
       "extendInfo": {
         "NSCameraUsageDescription": "Enteng uses your camera for video calls and websites you allow.",
@@ -40,7 +55,10 @@
         "CFBundleURLTypes": [
           {
             "CFBundleURLName": "Web URL",
-            "CFBundleURLSchemes": ["http", "https"]
+            "CFBundleURLSchemes": [
+              "http",
+              "https"
+            ]
           }
         ]
       }
@@ -57,7 +75,9 @@
     "install:mac": "bash scripts/install-mac.sh",
     "start": "bun run build && electron .",
     "dev": "bun run build && electron . --dev",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "verify:platform": "electron scripts/verify-platform.cjs",
+    "verify": "bun run typecheck && bun run build && bun run verify:platform"
   },
   "dependencies": {
     "@ghostery/adblocker-electron": "latest"

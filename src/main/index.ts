@@ -1,4 +1,4 @@
-import { app, BaseWindow, Menu, MenuItemConstructorOptions, nativeImage, WebContentsView } from 'electron'
+import { app, BaseWindow, Menu, MenuItemConstructorOptions, nativeImage, nativeTheme, WebContentsView } from 'electron'
 import * as fs from 'fs'
 import * as path from 'path'
 import { AdblockManager } from './adblocker'
@@ -44,7 +44,11 @@ async function createBrowserWindow (opts?: { isPrivate?: boolean; initialUrl?: s
     ...(offset > 0 ? { x: 80 + offset, y: 60 + offset } : {}),
     titleBarStyle: 'hiddenInset',
     trafficLightPosition: { x: 14, y: 12 },
-    backgroundColor: isPrivate ? '#191622' : '#1E1F23',
+    // CR-2026.12-PLATFORM-01 WS-01: match the OS appearance so the window
+    // never flashes the wrong base color before the renderer paints.
+    backgroundColor: nativeTheme.shouldUseDarkColors
+      ? (isPrivate ? '#191622' : '#1E1F23')
+      : (isPrivate ? '#f7f3fb' : '#F6F7F9'),
     title: isPrivate ? 'Enteng — Private' : 'Enteng',
     ...(hasIcon ? { icon: iconPath } : {})
   })
@@ -272,12 +276,26 @@ app.on('open-url', (event, url) => {
 app.whenReady().then(async () => {
   const store = new StateStore()
   const initialData = store.load()
+
+  // CR-2026.12-PLATFORM-01 WS-01: resolve the theme before any window exists so
+  // the first paint already uses the correct palette (no dark/light flash).
+  nativeTheme.themeSource = initialData.settings.themeMode ?? 'system'
+
   const adblocker = new AdblockManager()
   void adblocker.init(initialData.settings.adblockEnabled)
 
   services = createSharedServices(store, adblocker, createBrowserWindow)
   BrowserManager.registerGlobalIPC(services)
   buildAppMenu()
+
+  // CR-2026.12-PLATFORM-01 WS-01: live OS appearance changes re-broadcast state
+  // so the renderer can swap its palette without a restart.
+  nativeTheme.on('updated', () => {
+    if (!services) return
+    for (const w of services.windows.values()) {
+      w.emitStatePublic()
+    }
+  })
 
   const initialUrl = pendingOpenUrl || undefined
   pendingOpenUrl = null

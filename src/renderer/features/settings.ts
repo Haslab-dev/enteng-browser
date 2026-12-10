@@ -11,6 +11,7 @@ const setSearchEngineEl = $<HTMLSelectElement>('set-search-engine')
 const layoutOptTopbarBtn = $<HTMLButtonElement>('layout-opt-topbar')
 const layoutOptSidebarBtn = $<HTMLButtonElement>('layout-opt-sidebar')
 const setExtendTintBtn = $<HTMLButtonElement>('set-extend-tint')
+const setThemeGroupEl = $<HTMLElement>('set-theme-group')
 const setAutopipBtn = $<HTMLButtonElement>('set-autopip')
 const setLittleEntengBtn = $<HTMLButtonElement>('set-little-enteng')
 const setAdblockBtn = $<HTMLButtonElement>('set-adblock')
@@ -251,6 +252,12 @@ export function renderSettingsState (s: AppStateSnapshot): void {
   layoutOptTopbarBtn.classList.toggle('active', isTopbarMode)
   layoutOptSidebarBtn.classList.toggle('active', !isTopbarMode)
 
+  // CR-2026.12-PLATFORM-01 WS-01: reflect the persisted appearance preference
+  const themeMode = s.settings.themeMode ?? 'system'
+  setThemeGroupEl.querySelectorAll('.seg-btn').forEach((btn) => {
+    btn.classList.toggle('active', btn.getAttribute('data-theme-mode') === themeMode)
+  })
+
   setExtendTintBtn.classList.toggle('on', extendTint)
   setExtendTintBtn.setAttribute('aria-checked', String(extendTint))
   setAutopipBtn.classList.toggle('on', autoPip)
@@ -433,6 +440,14 @@ export function bindSettingsEvents (onBeforeOpen: () => void): void {
   }
   layoutOptTopbarBtn.onclick = () => window.enteng.updateSettings({ tabLayout: 'topbar' })
   layoutOptSidebarBtn.onclick = () => window.enteng.updateSettings({ tabLayout: 'sidebar' })
+  setThemeGroupEl.querySelectorAll('.seg-btn').forEach((btn) =>
+    btn.addEventListener('click', () => {
+      const mode = btn.getAttribute('data-theme-mode')
+      if (mode === 'system' || mode === 'light' || mode === 'dark') {
+        window.enteng.updateSettings({ themeMode: mode })
+      }
+    })
+  )
   setExtendTintBtn.onclick = () => window.enteng.updateSettings({ extendTint: !(ui.state?.settings.extendTint !== false) })
   setAutopipBtn.onclick = () => window.enteng.updateSettings({ autoPipEnabled: !(ui.state?.settings.autoPipEnabled !== false) })
   setLittleEntengBtn.onclick = () =>

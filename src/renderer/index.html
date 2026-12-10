@@ -284,6 +284,21 @@
           <div id="scratchpad-preview" class="scratchpad-preview hidden"></div>
         </aside>
         </div>
+
+        <!-- CR-2026.12-PLATFORM-01 WS-02: Page crash / hang recovery.
+             Anchored inside the content column (not the window root) so the card
+             covers only the tab viewport and never obscures the sidebar. -->
+        <div id="crash-overlay" class="crash-overlay hidden">
+          <div class="crash-card">
+            <div class="crash-icon" id="crash-icon">!</div>
+            <div class="crash-title" id="crash-title">This page stopped responding</div>
+            <div class="crash-desc" id="crash-desc">The renderer for this tab exited unexpectedly.</div>
+            <div class="tb-group crash-actions">
+              <button id="crash-reload-btn" class="pill-btn primary-green" type="button">Reload Page</button>
+              <button id="crash-close-btn" class="pill-btn" type="button">Close Tab</button>
+            </div>
+          </div>
+        </div>
       </main>
     </div>
 
@@ -469,6 +484,18 @@
                     </div>
                     <span>Sidebar</span>
                   </button>
+                </div>
+              </div>
+
+              <div class="srow">
+                <div>
+                  <div class="slabel">Appearance</div>
+                  <div class="sdesc">Follow macOS automatically, or force a light or dark shell</div>
+                </div>
+                <div id="set-theme-group" class="seg-group">
+                  <button id="set-theme-system" class="seg-btn active" data-theme-mode="system" type="button">System</button>
+                  <button id="set-theme-light" class="seg-btn" data-theme-mode="light" type="button">Light</button>
+                  <button id="set-theme-dark" class="seg-btn" data-theme-mode="dark" type="button">Dark</button>
                 </div>
               </div>
 

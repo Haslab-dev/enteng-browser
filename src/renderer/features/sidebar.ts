@@ -1,6 +1,6 @@
 import { AppStateSnapshot, TabState } from '../../shared/types'
 import { tablerIcon } from '../icons'
-import { $, escapeHTML, faviconForURL, hexToRgba, showToast, syncOverlays, ui } from '../state'
+import { $, escapeHTML, faviconForURL, showToast, syncOverlays, ui } from '../state'
 import { bindFavoritesPreviewEvents, hideFavPreviewImmediate, renderFavoritesGrid, renderTopbarStrip } from './favorites'
 import { closeHistoryView } from './overlays'
 import { openSavePresetModal } from './workspaceExtra'
@@ -310,7 +310,7 @@ function renderTodayTabs (s: AppStateSnapshot): void {
   for (const tab of s.tabs.filter((t) => t.spaceId === s.activeSpaceId && !t.sourceId)) {
     const isSplit = tab.id === s.splitTabId
     const row = document.createElement('div')
-    row.className = `tab-row${tab.id === s.activeTabId ? ' active' : ''}${isSplit ? ' split' : ''}${tab.sleeping ? ' sleeping' : ''}${tab.loading ? ' loading' : ''}`
+    row.className = `tab-row${tab.id === s.activeTabId ? ' active' : ''}${isSplit ? ' split' : ''}${tab.sleeping ? ' sleeping' : ''}${tab.loading ? ' loading' : ''}${tab.crashed ? ' crashed' : ''}`
     row.draggable = true
     row.ondragstart = () => {
       ui.draggingTabId = tab.id
@@ -452,7 +452,14 @@ export function renderSidebarAndSpaces (s: AppStateSnapshot, onRenderSelf: (snap
     $<HTMLElement>('empty-space-label').textContent = s.isPrivate
       ? 'Private Session · No History Saved'
       : `${activeSpace.name} Space`
-    const tint = s.isPrivate ? '#1b1724' : extendTint ? hexToRgba(activeSpace.accent, 0.085) : '#18191d'
+    // CR-2026.12-PLATFORM-01 WS-01b: resolve the tint against the ACTIVE palette.
+    // A raw hex here was baked from a dark base, so Light Mode kept a near-black
+    // slab behind a light UI. CSS values keep it theme-aware at every repaint.
+    const tint = s.isPrivate
+      ? 'var(--private-sidebar-bg)'
+      : extendTint
+        ? `color-mix(in srgb, ${activeSpace.accent} 8.5%, var(--sidebar-bg))`
+        : 'var(--sidebar-bg)'
     document.documentElement.style.setProperty('--sidebar-tint', tint)
   }
 

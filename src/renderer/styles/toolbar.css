@@ -7,6 +7,9 @@
   min-width: 0;
   padding-right: 6px;
   padding-bottom: 6px;
+  /* CR-2026.12-PLATFORM-01 WS-02: containing block for the crash-recovery
+     overlay, which must cover the tab viewport and not the whole window. */
+  position: relative;
 }
 
 #main.no-sidebar {
@@ -60,7 +63,7 @@
 
 .tb-fav-mini.active {
   background: var(--surface-active);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2);
+  box-shadow: inset 0 0 0 1px var(--w02);
 }
 
 .tb-fav-mini img {
@@ -107,7 +110,7 @@
 
 .tb-tab-pill.active {
   background: var(--surface-active);
-  border-color: rgba(255, 255, 255, 0.1);
+  border-color: var(--w01);
   color: var(--text);
 }
 
@@ -173,8 +176,8 @@
   min-width: 0;
   height: 30px;
   border-radius: 8px;
-  background: rgba(255, 255, 255, 0.035);
-  border: 1px solid rgba(255, 255, 255, 0.05);
+  background: var(--w0035);
+  border: 1px solid var(--w005);
   padding: 2px 6px;
   display: flex;
   align-items: center;
@@ -182,8 +185,8 @@
 }
 
 .split-pane-hdr.active-pane {
-  background: rgba(255, 255, 255, 0.065);
-  border-color: rgba(255, 255, 255, 0.11);
+  background: var(--w0065);
+  border-color: var(--w011);
 }
 
 .tb-group {
@@ -299,8 +302,8 @@
   width: 100%;
   height: 27px;
   border-radius: 7px;
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--w018);
+  background: var(--w008);
   color: var(--text);
   padding: 0 9px;
   font-size: 12.2px;

@@ -2,15 +2,15 @@
   --bg: #1b1c20;
   --sidebar-bg: #18191d;
   --canvas: #222328;
-  --surface: rgba(255, 255, 255, 0.06);
-  --surface-hover: rgba(255, 255, 255, 0.105);
-  --surface-active: rgba(255, 255, 255, 0.145);
-  --tile-bg: rgba(255, 255, 255, 0.07);
-  --tile-hover: rgba(255, 255, 255, 0.12);
-  --tile-active: rgba(255, 255, 255, 0.16);
-  --folder-card: rgba(255, 255, 255, 0.04);
-  --border: rgba(255, 255, 255, 0.08);
-  --border-strong: rgba(255, 255, 255, 0.14);
+  --surface: var(--w006);
+  --surface-hover: var(--w0105);
+  --surface-active: var(--w0145);
+  --tile-bg: var(--w007);
+  --tile-hover: var(--w012);
+  --tile-active: var(--w016);
+  --folder-card: var(--w004);
+  --border: var(--w008);
+  --border-strong: var(--w014);
   --text: #eceef2;
   --text-secondary: #b5b9c5;
   --text-muted: #8f94a3;
@@ -21,6 +21,133 @@
   --green: #34d399;
   --danger: #f87171;
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* CR-2026.12-PLATFORM-01 WS-01b: themed surface tokens.
+     Replaces hand-written rgba(255,255,255,a) so Light Mode can invert them. */
+  --w0035: rgba(255, 255, 255, 0.035);
+  --w004: rgba(255, 255, 255, 0.04);
+  --w0045: rgba(255, 255, 255, 0.045);
+  --w005: rgba(255, 255, 255, 0.05);
+  --w0055: rgba(255, 255, 255, 0.055);
+  --w006: rgba(255, 255, 255, 0.06);
+  --w0065: rgba(255, 255, 255, 0.065);
+  --w007: rgba(255, 255, 255, 0.07);
+  --w008: rgba(255, 255, 255, 0.08);
+  --w009: rgba(255, 255, 255, 0.09);
+  --w01: rgba(255, 255, 255, 0.1);
+  --w0105: rgba(255, 255, 255, 0.105);
+  --w011: rgba(255, 255, 255, 0.11);
+  --w012: rgba(255, 255, 255, 0.12);
+  --w013: rgba(255, 255, 255, 0.13);
+  --w014: rgba(255, 255, 255, 0.14);
+  --w0145: rgba(255, 255, 255, 0.145);
+  --w015: rgba(255, 255, 255, 0.15);
+  --w016: rgba(255, 255, 255, 0.16);
+  --w018: rgba(255, 255, 255, 0.18);
+  --w02: rgba(255, 255, 255, 0.2);
+  --w024: rgba(255, 255, 255, 0.24);
+  --w045: rgba(255, 255, 255, 0.45);
+  --w055: rgba(255, 255, 255, 0.55);
+  --w075: rgba(255, 255, 255, 0.75);
+  --w085: rgba(255, 255, 255, 0.85);
+
+  /* CR-2026.12-PLATFORM-01 WS-01b: elevation ramp so raised surfaces
+     (modals, history, peek bar, scratchpad) follow the active palette. */
+  --elev-sunken: #141519;
+  --elev-0: #1a1b1e;
+  --elev-1: #1b1d23;
+  --elev-2: #1d1e22;
+  --elev-3: #1e2028;
+  --elev-4: #212226;
+  --elev-5: #23252b;
+  --elev-6: #25272d;
+  --elev-7: #2b2c31;
+  --thumb-bg: #2f3137;
+  --thumb-ink: #18191d;
+  --private-sidebar-bg: #1b1724;
+  --thumb-strong: #ffffff;
+}
+
+/* CR-2026.12-PLATFORM-01 WS-01: light palette applied when the renderer sets
+   data-theme="light" (driven by nativeTheme.shouldUseDarkColors). */
+:root[data-theme="light"] {
+  --bg: #f4f5f7;
+  --sidebar-bg: #eceef2;
+  --canvas: #ffffff;
+  --surface: rgba(0, 0, 0, 0.045);
+  --surface-hover: rgba(0, 0, 0, 0.075);
+  --surface-active: rgba(0, 0, 0, 0.105);
+  --tile-bg: rgba(0, 0, 0, 0.05);
+  --tile-hover: rgba(0, 0, 0, 0.085);
+  --tile-active: rgba(0, 0, 0, 0.12);
+  --folder-card: rgba(0, 0, 0, 0.03);
+  --border: rgba(0, 0, 0, 0.09);
+  --border-strong: rgba(0, 0, 0, 0.16);
+  --text: #1b1d22;
+  --text-secondary: #4a4f5a;
+  --text-muted: #737884;
+  --accent: #2563eb;
+  --sleep: #7c5cf0;
+  --green: #0f9d63;
+  --danger: #dc2626;
+
+  --w0035: rgba(0, 0, 0, 0.035);
+  --w004: rgba(0, 0, 0, 0.04);
+  --w0045: rgba(0, 0, 0, 0.045);
+  --w005: rgba(0, 0, 0, 0.05);
+  --w0055: rgba(0, 0, 0, 0.055);
+  --w006: rgba(0, 0, 0, 0.06);
+  --w0065: rgba(0, 0, 0, 0.065);
+  --w007: rgba(0, 0, 0, 0.07);
+  --w008: rgba(0, 0, 0, 0.08);
+  --w009: rgba(0, 0, 0, 0.09);
+  --w01: rgba(0, 0, 0, 0.1);
+  --w0105: rgba(0, 0, 0, 0.105);
+  --w011: rgba(0, 0, 0, 0.11);
+  --w012: rgba(0, 0, 0, 0.12);
+  --w013: rgba(0, 0, 0, 0.13);
+  --w014: rgba(0, 0, 0, 0.14);
+  --w0145: rgba(0, 0, 0, 0.145);
+  --w015: rgba(0, 0, 0, 0.15);
+  --w016: rgba(0, 0, 0, 0.16);
+  --w018: rgba(0, 0, 0, 0.18);
+  --w02: rgba(0, 0, 0, 0.2);
+  --w024: rgba(0, 0, 0, 0.24);
+
+  /* Light Mode elevation: white-on-grey stacking, no dark slabs. */
+  --elev-sunken: #e6e8ee;
+  --elev-0: #eff1f4;
+  --elev-1: #f7f8fa;
+  --elev-2: #ffffff;
+  --elev-3: #ffffff;
+  --elev-4: #ffffff;
+  --elev-5: #ffffff;
+  --elev-6: #f2f4f7;
+  --elev-7: #ffffff;
+  --thumb-bg: #e2e5ec;
+  --thumb-ink: #18191d;
+  --private-sidebar-bg: #ece6f6;
+
+  /* High-alpha marks sit on neutral surfaces, so they invert too. */
+  --w045: rgba(0, 0, 0, 0.45);
+  --w055: rgba(0, 0, 0, 0.55);
+  --w075: rgba(0, 0, 0, 0.75);
+  --w085: rgba(0, 0, 0, 0.85);
+  /* The active layout mark is white on dark, ink on light. */
+  --thumb-strong: #18191d;
+}
+
+:root[data-theme="light"] ::selection {
+  background: rgba(37, 99, 235, 0.2);
+  color: #10131a;
+}
+
+:root[data-theme="light"] ::-webkit-scrollbar-thumb {
+  background: rgba(0, 0, 0, 0.16);
+}
+
+:root[data-theme="light"] ::-webkit-scrollbar-thumb:hover {
+  background: rgba(0, 0, 0, 0.28);
 }
 
 * {
@@ -50,12 +177,12 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.12);
+  background: var(--w012);
   border-radius: 999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.24);
+  background: var(--w024);
 }
 
 html,

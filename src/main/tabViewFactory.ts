@@ -68,6 +68,9 @@ export function createTabWebContentsView (
 
   wc.on('did-start-loading', () => {
     tab.loading = true
+    // CR-2026.12-PLATFORM-01 WS-02: a fresh load clears any prior crash/hang state.
+    tab.crashed = false
+    tab.unresponsive = false
     bm.emitStatePublic()
   })
   wc.on('did-stop-loading', () => {
@@ -137,6 +140,29 @@ export function createTabWebContentsView (
     if (tab.scrollY > 0) void wc.executeJavaScript(`window.scrollTo(0, ${Math.round(tab.scrollY)});`).catch(() => {})
   })
   wc.on('destroyed', () => clearTrackedBoostKey(wc.id))
+
+  // CR-2026.12-PLATFORM-01 WS-02: surface renderer deaths instead of leaving a
+  // silent blank view. A deliberate sleep also tears the process down, so skip
+  // those and clean exits to avoid false positives.
+  wc.on('render-process-gone', (_e, details) => {
+    if (tab.sleeping || details.reason === 'clean-exit') return
+    tab.crashed = true
+    tab.unresponsive = false
+    tab.loading = false
+    bm.persistAndEmit()
+  })
+
+  wc.on('unresponsive', () => {
+    if (tab.sleeping || tab.crashed) return
+    tab.unresponsive = true
+    bm.emitStatePublic()
+  })
+
+  wc.on('responsive', () => {
+    if (!tab.unresponsive) return
+    tab.unresponsive = false
+    bm.emitStatePublic()
+  })
 
   tab.sleeping = false
   tab.loading = true

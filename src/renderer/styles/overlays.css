@@ -4,7 +4,7 @@
   width: 216px;
   background: rgba(38, 39, 45, 0.96);
   backdrop-filter: blur(22px);
-  border: 1px solid rgba(255, 255, 255, 0.13);
+  border: 1px solid var(--w013);
   border-radius: 12px;
   box-shadow: 0 16px 38px rgba(0, 0, 0, 0.55);
   padding: 11px 12px 9px;
@@ -36,7 +36,7 @@
 .fav-preview-actions {
   margin-top: 6px;
   padding-top: 7px;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  border-top: 1px solid var(--w008);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -74,7 +74,7 @@
   width: 210px;
   background: rgba(36, 37, 43, 0.96);
   backdrop-filter: blur(20px);
-  border: 1px solid rgba(255, 255, 255, 0.13);
+  border: 1px solid var(--w013);
   border-radius: 11px;
   box-shadow: 0 16px 38px rgba(0, 0, 0, 0.55);
   padding: 5px;
@@ -112,7 +112,7 @@
 
 /* ================= COMMON CONTROLS & OVERLAYS ================= */
 .pill-btn {
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--w008);
   background: var(--surface);
   color: var(--text);
   border-radius: 7px;
@@ -150,8 +150,8 @@ kbd {
   font-size: 11px;
   font-variant-numeric: tabular-nums;
   color: var(--text-muted);
-  background: rgba(255, 255, 255, 0.07);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: var(--w007);
+  border: 1px solid var(--w008);
   padding: 2px 6px;
   border-radius: 5px;
   font-family: inherit;
@@ -174,7 +174,7 @@ kbd {
   max-width: 90vw;
   background: rgba(38, 39, 45, 0.96);
   backdrop-filter: blur(28px);
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  border: 1px solid var(--w014);
   border-radius: 14px;
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
   display: flex;
@@ -188,7 +188,7 @@ kbd {
   align-items: center;
   gap: 9px;
   padding: 13px 15px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  border-bottom: 1px solid var(--w008);
 }
 
 .cmd-search-icon {
@@ -243,7 +243,7 @@ kbd {
 
 .cmd-item.selected,
 .cmd-item:hover {
-  background: rgba(255, 255, 255, 0.1);
+  background: var(--w01);
 }
 
 .cmd-item-sub {
@@ -271,7 +271,7 @@ kbd {
 .peek-bar {
   width: 72vw;
   min-height: 42px;
-  background: #1e2028;
+  background: var(--elev-3);
   border: 1px solid var(--border-strong);
   border-radius: 10px;
   padding: 6px 12px;
@@ -387,7 +387,7 @@ kbd {
   width: 320px;
   background: rgba(35, 37, 45, 0.97);
   backdrop-filter: blur(22px);
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  border: 1px solid var(--w014);
   border-radius: 12px;
   padding: 13px 15px;
   display: flex;
@@ -510,7 +510,7 @@ kbd {
   left: 50%;
   transform: translateX(-50%);
   background: rgba(20, 22, 28, 0.92);
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  border: 1px solid var(--w016);
   color: var(--text);
   font-size: 12px;
   padding: 4px 10px;
@@ -547,7 +547,7 @@ kbd {
   object-fit: cover;
   border-radius: 7px;
   border: 1px solid var(--border);
-  background: #141519;
+  background: var(--elev-sunken);
 }
 
 .screenshot-toast-body {
@@ -566,7 +566,7 @@ kbd {
   max-width: 90vw;
   background: rgba(30, 32, 39, 0.98);
   backdrop-filter: blur(26px);
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  border: 1px solid var(--w016);
   border-radius: 14px;
   padding: 10px;
   box-shadow: 0 28px 70px rgba(0, 0, 0, 0.72);
@@ -609,7 +609,7 @@ kbd {
 
 .mru-item.selected,
 .mru-item:hover {
-  background: rgba(255, 255, 255, 0.12);
+  background: var(--w012);
 }
 
 .mru-domain {
@@ -621,7 +621,7 @@ kbd {
   font-size: 10.5px;
   padding: 1px 6px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.1);
+  background: var(--w01);
   color: var(--text-secondary);
 }
 
@@ -630,7 +630,7 @@ kbd {
   width: 360px;
   background: rgba(35, 37, 45, 0.98);
   backdrop-filter: blur(24px);
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  border: 1px solid var(--w014);
   border-radius: 14px;
   padding: 16px;
   display: flex;
@@ -650,6 +650,85 @@ kbd {
   font-size: 13px;
   outline: none;
   user-select: text;
+}
+
+/* CR-2026.12-PLATFORM-01 WS-02: page crash / hang recovery overlay */
+.crash-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg);
+  backdrop-filter: blur(8px);
+}
+
+.crash-card {
+  width: 380px;
+  max-width: calc(100vw - 64px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 28px 24px;
+  text-align: center;
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  background: var(--canvas);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.4);
+}
+
+.crash-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--danger);
+  background: rgba(220, 38, 38, 0.12);
+}
+
+.crash-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.crash-desc {
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+  word-break: break-word;
+}
+
+.crash-actions {
+  margin-top: 6px;
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+}
+
+#crash-reload-btn {
+  background: var(--accent);
+  color: #fff;
+  border: none;
+}
+
+#crash-reload-btn:hover {
+  filter: brightness(1.1);
+}
+
+/* CR-2026.12-PLATFORM-01 WS-02: sidebar marker for a dead renderer */
+.tab-row.crashed .tab-title {
+  color: var(--danger);
+}
+
+.tab-row.crashed .tab-dot {
+  background: var(--danger);
 }
 
 .hidden {

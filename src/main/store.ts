@@ -82,7 +82,8 @@ const DEFAULT_DATA: PersistedData = {
     autoPipEnabled: true,
     searchEngineUrl: 'https://www.google.com/search?q=',
     openExternalInLittleEnteng: true,
-    bloatThresholdMB: 650
+    bloatThresholdMB: 650,
+    themeMode: 'system'
   },
   routingRules: [
     { id: 'rule-jira', pattern: '*jira*', spaceId: 'work' },

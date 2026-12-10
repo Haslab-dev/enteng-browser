@@ -45,6 +45,10 @@ export interface TabState {
   scrollY: number
   lastActive: number
   protectedReason?: string
+  /** CR-2026.12-PLATFORM-01 WS-02: renderer process exited unexpectedly */
+  crashed?: boolean
+  /** CR-2026.12-PLATFORM-01 WS-02: renderer is alive but not responding */
+  unresponsive?: boolean
 }
 
 export interface HistoryEntry {
@@ -68,6 +72,8 @@ export interface BrowserSettings {
   syncFolderPath?: string
   openExternalInLittleEnteng?: boolean
   bloatThresholdMB?: number
+  /** CR-2026.12-PLATFORM-01 WS-01: 'system' follows macOS appearance */
+  themeMode?: 'system' | 'light' | 'dark'
 }
 
 export interface UrlRoutingRule {
@@ -211,6 +217,8 @@ export interface AppStateSnapshot {
   windowId?: string
   isPrivate?: boolean
   isDefaultBrowser?: boolean
+  /** CR-2026.12-PLATFORM-01 WS-01: concrete theme after resolving themeMode */
+  resolvedTheme?: 'light' | 'dark'
   spaces: Space[]
   activeSpaceId: string
   favorites: ShortcutItem[]

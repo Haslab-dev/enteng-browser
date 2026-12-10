@@ -3,7 +3,7 @@
   flex: 1;
   background: var(--canvas);
   border-radius: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--w006);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -26,7 +26,7 @@
   gap: 7px;
   padding: 5px 12px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.055);
+  background: var(--w0055);
   border: 1px solid var(--border);
   font-size: 12px;
   color: var(--text-secondary);
@@ -36,8 +36,8 @@
   width: 100%;
   height: 48px;
   border-radius: 13px;
-  background: rgba(255, 255, 255, 0.065);
-  border: 1px solid rgba(255, 255, 255, 0.11);
+  background: var(--w0065);
+  border: 1px solid var(--w011);
   padding: 0 14px;
   display: flex;
   align-items: center;
@@ -46,8 +46,8 @@
 }
 
 .empty-search-box:focus-within {
-  background: rgba(255, 255, 255, 0.09);
-  border-color: rgba(255, 255, 255, 0.24);
+  background: var(--w009);
+  border-color: var(--w024);
 }
 
 .empty-search-icon {
@@ -80,8 +80,8 @@
   height: 32px;
   padding: 0 11px;
   border-radius: 9px;
-  border: 1px solid rgba(255, 255, 255, 0.07);
-  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid var(--w007);
+  background: var(--w0045);
   color: var(--text-secondary);
   display: inline-flex;
   align-items: center;
@@ -105,9 +105,9 @@
 /* ================= BUILT-IN HISTORY SURFACE (enteng://history) ================= */
 .history-view {
   flex: 1;
-  background: #1d1e22;
+  background: var(--elev-2);
   border-radius: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.07);
+  border: 1px solid var(--w007);
   display: flex;
   overflow: hidden;
   min-height: 0;
@@ -115,7 +115,7 @@
 
 .history-nav {
   width: 224px;
-  background: #18191d;
+  background: var(--sidebar-bg);
   border-right: 1px solid var(--border);
   padding: 18px 12px;
   display: flex;
@@ -206,8 +206,8 @@
   max-width: 560px;
   height: 38px;
   border-radius: 999px;
-  background: #25272d;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: var(--elev-6);
+  border: 1px solid var(--w01);
   padding: 0 14px;
   display: flex;
   align-items: center;
@@ -239,7 +239,7 @@
 }
 
 .history-card {
-  background: #23252b;
+  background: var(--elev-5);
   border: 1px solid var(--border);
   border-radius: 12px;
   overflow: hidden;
@@ -250,7 +250,7 @@
   font-size: 13.5px;
   font-weight: 600;
   color: var(--text);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  border-bottom: 1px solid var(--w005);
 }
 
 .history-row {
@@ -259,7 +259,7 @@
   align-items: center;
   gap: 12px;
   cursor: pointer;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+  border-bottom: 1px solid var(--w004);
   transition: background 0.12s var(--ease-out);
 }
 
@@ -268,7 +268,7 @@
 }
 
 .history-row:hover {
-  background: rgba(255, 255, 255, 0.055);
+  background: var(--w0055);
 }
 
 .history-time {
@@ -376,8 +376,8 @@
 }
 
 .dl-item {
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.06);
+  background: var(--w004);
+  border: 1px solid var(--w006);
   border-radius: 9px;
   padding: 9px 10px;
   display: flex;
@@ -410,7 +410,7 @@
 .dl-progress-track {
   height: 4px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.09);
+  background: var(--w009);
   overflow: hidden;
 }
 
@@ -432,8 +432,8 @@
   --reader-bg: #15171c;
   --reader-fg: #e6e8ee;
   --reader-muted: #9398a6;
-  --reader-border: rgba(255, 255, 255, 0.09);
-  --reader-quote: rgba(255, 255, 255, 0.04);
+  --reader-border: var(--w009);
+  --reader-quote: var(--w004);
   --reader-font-size: 18px;
   flex: 1;
   min-height: 0;
@@ -598,9 +598,9 @@
 }
 
 .scratchpad-pane {
-  background: #1b1d23;
+  background: var(--elev-1);
   border-radius: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.09);
+  border: 1px solid var(--w009);
   display: flex;
   flex-direction: column;
   overflow: hidden;

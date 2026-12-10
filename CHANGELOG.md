@@ -5,6 +5,28 @@ All notable changes to **Enteng Browser** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+#### Platform Polish (`CR-2026.12-PLATFORM-01`)
+- **System Theme Integration (`WS-01`):** New **Settings → Tabs → Appearance** segmented control (*System* / *Light* / *Dark*). `nativeTheme.themeSource` is resolved before the first window is created, so the shell adopts the macOS appearance without a dark/light flash, and a `nativeTheme.on('updated')` listener re-broadcasts state so live OS appearance changes apply in under a second. Ships a full light palette via `:root[data-theme="light"]` plus an adaptive window `backgroundColor`.
+- **Page Crash & Hang Recovery (`WS-02`):** `render-process-gone`, `unresponsive`, and `responsive` listeners per tab surface a recovery card (*Reload Page* / *Close Tab*) instead of an unexplained blank view, with a red marker on the affected sidebar tab. Deliberate tab sleeps and `clean-exit` are ignored so auto-sleep never raises a false crash.
+- **Spellcheck for Web Content (`WS-03`):** Tab sessions now call `setSpellCheckerEnabled(true)` with the dictionary bound to `app.getLocale()`. Application chrome inputs (Command Bar, Settings, Scratchpad) keep `spellcheck="false"`.
+
+### Changed
+- `BrowserSettings` gained optional `themeMode`, and `TabState` gained optional `crashed` / `unresponsive`. All new fields are optional with read-time fallbacks, so existing `state.json` files load unchanged without migration.
+- **Themed surface tokens (`WS-01b`):** 81 inline `rgba(255, 255, 255, a)` values and 13 hardcoded dark surfaces were replaced by 26 `--w*` surface/divider tokens and 12 `--elev-*` elevation tokens, all inverted under `:root[data-theme="light"]`. Raised surfaces (Settings modal, History, Peek bar, Scratchpad) now follow the active palette instead of staying dark.
+- `--sidebar-tint` is now resolved against the active palette (`var(--sidebar-bg)`, `var(--private-sidebar-bg)`, or `color-mix(in srgb, <accent> 8.5%, var(--sidebar-bg))`) instead of a raw hex baked from a dark base.
+
+### Fixed
+- **Light Mode contrast (`WS-01b`):** borders, hover states, and glass panels lost their definition under the light palette; the hand-written white alphas they relied on are now theme-aware tokens.
+- **Light Mode sidebar stayed dark (`WS-01b`):** `sidebar.ts` injected `--sidebar-tint` as a raw hex computed from a dark base, so the sidebar and toolbar rendered near-black behind a light shell regardless of the CSS palette.
+- **Crash recovery card covered the sidebar (`WS-02`):** `.crash-overlay` used `position: absolute; inset: 0` while `#main` was not a containing block, so the card spanned the whole window. The element now lives inside `#main`, which gained `position: relative`.
+
+### Added (verification)
+- `scripts/verify-platform.cjs` boots the real renderer offscreen and asserts 21 theme/overlay/spellcheck behaviours against **computed** styles, wired as `bun run verify:platform` and `bun run verify`. This catches regressions that `typecheck` and `build` cannot see.
+
 ## [0.1.0] - 2026-12-09
 
 Initial public release of **Enteng** — a lightweight, Arc/Dia-inspired desktop browser for macOS built on Electron with aggressive RAM/CPU management, E2EE vault sync, and developer-focused daily workflows.
