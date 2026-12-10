@@ -1,19 +1,20 @@
 :root {
-  --bg: #1b1c20;
-  --sidebar-bg: #18191d;
-  --canvas: #222328;
-  --surface: rgba(255, 255, 255, 0.06);
-  --surface-hover: rgba(255, 255, 255, 0.105);
-  --surface-active: rgba(255, 255, 255, 0.145);
-  --tile-bg: rgba(255, 255, 255, 0.07);
-  --tile-hover: rgba(255, 255, 255, 0.12);
-  --tile-active: rgba(255, 255, 255, 0.16);
-  --folder-card: rgba(255, 255, 255, 0.04);
-  --border: rgba(255, 255, 255, 0.08);
-  --border-strong: rgba(255, 255, 255, 0.14);
-  --text: #eceef2;
-  --text-secondary: #b5b9c5;
-  --text-muted: #8f94a3;
+  /* CR-002: Dia-neutral charcoal — no blue/violet cast, warm-neutral ramp */
+  --bg: #1a1a1c;
+  --sidebar-bg: #161618;
+  --canvas: #1f1f22;
+  --surface: rgba(255, 255, 255, 0.055);
+  --surface-hover: rgba(255, 255, 255, 0.09);
+  --surface-active: rgba(255, 255, 255, 0.13);
+  --tile-bg: rgba(255, 255, 255, 0.06);
+  --tile-hover: rgba(255, 255, 255, 0.10);
+  --tile-active: rgba(255, 255, 255, 0.15);
+  --folder-card: rgba(255, 255, 255, 0.035);
+  --border: rgba(255, 255, 255, 0.07);
+  --border-strong: rgba(255, 255, 255, 0.12);
+  --text: #f4f4f6;
+  --text-secondary: #a4a4ab;
+  --text-muted: #77777e;
   --accent: #3b82f6;
   --dia-green: #2c7a26;
   --dia-green-hover: #24661f;
@@ -66,7 +67,7 @@ body,
   background: transparent;
   color: var(--text);
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
-  font-size: 13px;
+  font-size: 13.5px;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   line-height: 1.4;

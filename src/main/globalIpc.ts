@@ -79,6 +79,9 @@ function registerSearchAndWindowIPC (services: SharedServices, resolveBm: Resolv
       services.shared.settings.sidebarVisible = patch.tabLayout === 'sidebar'
       for (const w of services.windows.values()) w.layoutViews()
     }
+    if (patch.sidebarWidth !== undefined) {
+      for (const w of services.windows.values()) w.layoutViews()
+    }
     if (patch.maxActiveTabs !== undefined) {
       for (const w of services.windows.values()) w.enforceActiveTabCap()
     }
@@ -96,6 +99,13 @@ function registerSearchAndWindowIPC (services: SharedServices, resolveBm: Resolv
     bm?.persistAndEmit()
   })
   ipcMain.on('ui:overlayOpen', (e, open: boolean) => resolveBm(e.sender.id)?.setOverlayOpen(open))
+  // CR-002: live sidebar drag — relayout page views every move without persisting
+  ipcMain.on('sidebar:liveResize', (e, w: number) => {
+    const width = Math.max(232, Math.min(560, Math.round(w)))
+    if (services.shared.settings.sidebarWidth === width) return
+    services.shared.settings.sidebarWidth = width
+    for (const win of services.windows.values()) win.layoutViews()
+  })
   ipcMain.on('ui:scratchpadSplit', (e, open: boolean) => resolveBm(e.sender.id)?.setScratchpadSplit(open))
   ipcMain.handle('scratchpad:read', () => readScratchpadFile())
   ipcMain.handle('scratchpad:write', (_e, text: string) => writeScratchpadFile(text))

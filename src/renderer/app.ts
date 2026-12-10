@@ -15,6 +15,7 @@ import {
 } from './features/overlays'
 import { bindSettingsEvents, closeSettingsModal, openSettingsModal, renderSettingsState } from './features/settings'
 import { bindSidebarEvents, closeSpacePopover, openSidebarPeek, renderSidebarAndSpaces } from './features/sidebar'
+import { initSidebarResize } from './features/sidebarResize'
 import { bindToolbarEvents, closeSslPopover, focusActiveAddressBar, renderToolbars } from './features/toolbar'
 import {
   bindWorkspaceExtraEvents,
@@ -113,6 +114,7 @@ function render (s: AppStateSnapshot): void {
 
 /* ================= FEATURE EVENT WIRING ================= */
 bindSidebarEvents(openCommandBar)
+initSidebarResize()
 bindToolbarEvents()
 bindCaptureEvents()
 bindCommandBarEvents()

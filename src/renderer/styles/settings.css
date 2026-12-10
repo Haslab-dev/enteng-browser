@@ -1,30 +1,43 @@
-/* ================= DIA SETTINGS MODAL ================= */
+/* ============================================================
+   DIA SETTINGS MODAL — coherent scale system (CR-002 rewrite)
+   Scale: control h28 · row pad 12/14 · gutter 12 · radius 8/12/18
+   ============================================================ */
+
 .settings-modal {
-  width: 740px;
+  width: 820px;
   max-width: 92vw;
-  height: 520px;
-  background: #212226;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 14px;
-  box-shadow: 0 28px 68px rgba(0, 0, 0, 0.72);
+  height: 560px;
+  max-height: 86vh;
+  background: #1e1e21;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 18px;
+  box-shadow: 0 32px 80px rgba(0, 0, 0, 0.78);
   display: flex;
   overflow: hidden;
-  align-self: flex-start;
+  align-self: center;
 }
 
+/* ---------- Left navigation ---------- */
+
 .settings-nav {
-  width: 196px;
-  background: #1a1b1e;
+  width: 212px;
+  background: #17171a;
   border-right: 1px solid var(--border);
-  padding: 18px 10px;
+  padding: 20px 12px;
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 4px;
   flex-shrink: 0;
+  overflow-y: auto;
+}
+
+.settings-nav::after {
+  content: '';
+  flex: 1;
 }
 
 .snav-item {
-  height: 33px;
+  height: 34px;
   border: none;
   background: transparent;
   color: var(--text-secondary);
@@ -32,10 +45,11 @@
   padding: 0 10px;
   border-radius: 8px;
   font-size: 13px;
+  flex-shrink: 0;
   cursor: pointer;
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 10px;
   transition: background 0.13s var(--ease-out), color 0.13s var(--ease-out);
 }
 
@@ -44,17 +58,18 @@
   color: var(--text);
 }
 
-
 .snav-item.active {
-  background: var(--dia-green);
+  background: rgba(255, 255, 255, 0.09);
   color: #ffffff;
-  font-weight: 500;
+  font-weight: 590;
 }
+
+/* ---------- Right pane ---------- */
 
 .settings-pane {
   flex: 1;
   min-width: 0;
-  padding: 14px 22px 22px;
+  padding: 20px 26px 26px;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
@@ -65,7 +80,9 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding-bottom: 4px;
+  flex-shrink: 0;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--border);
 }
 
 .settings-hdr-left {
@@ -107,25 +124,39 @@
   color: var(--text);
 }
 
-
 .sarrow-btn:disabled {
   opacity: 0.3;
   cursor: default;
 }
 
+/* Tab pages: every page gets the same vertical rhythm */
+.stab-content {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.stab-content.hidden {
+  display: none;
+}
+
 .ssection-title {
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 600;
-  color: var(--text-secondary);
-  margin-top: 8px;
-  margin-bottom: -4px;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
   padding-left: 2px;
 }
 
 .section-note {
+  font-size: 13px;
   line-height: 1.5;
-  padding-left: 2px;
+  color: var(--text-muted);
+  padding: 0 2px;
 }
+
+/* ---------- Cards & rows ---------- */
 
 .scard {
   background: rgba(255, 255, 255, 0.04);
@@ -135,22 +166,28 @@
 }
 
 .srow {
-  padding: 12px 14px;
+  min-height: 52px;
+  padding: 10px 14px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 14px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  gap: 16px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.055);
 }
 
 .srow:last-child {
   border-bottom: none;
 }
 
+.srow > div:first-of-type {
+  min-width: 0; /* let long labels ellipsis instead of overflowing */
+}
+
 .srow-icon-wrap {
   display: flex;
   align-items: center;
   gap: 11px;
+  min-width: 0;
 }
 
 .sbadge-icon {
@@ -170,47 +207,88 @@
 
 .slabel {
   font-size: 13px;
-  font-weight: 500;
+  font-weight: 590;
   color: var(--text);
 }
 
-
 .sdesc {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--text-muted);
   margin-top: 2px;
 }
 
-.s-select {
+/* ---------- Controls: one consistent 28px scale ---------- */
+
+.s-select,
+.s-inline input,
+.seg-btn,
+.pill-btn {
   height: 28px;
+  font-size: 13px;
+  box-sizing: border-box;
+}
+
+.s-select {
   border-radius: 7px;
   border: 1px solid var(--border-strong);
-  background: #2b2c31;
+  background: #28282c;
   color: var(--text);
   padding: 0 8px;
-  font-size: 12px;
   outline: none;
+  max-width: 180px;
+  flex-shrink: 0;
 }
 
 .s-inline {
   display: flex;
   gap: 6px;
+  flex-shrink: 0;
 }
 
 .s-inline input {
-  width: 135px;
-  height: 28px;
+  width: 150px;
   border-radius: 7px;
   border: 1px solid var(--border);
   background: var(--surface);
   color: var(--text);
   padding: 0 9px;
-  font-size: 12px;
   outline: none;
   user-select: text;
 }
 
-/* macOS-style Pill Switch */
+/* Segmented pill group — never stretches, never wraps mid-row */
+.seg-group {
+  display: flex;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 2px;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.seg-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  padding: 0 9px;
+  border-radius: 6px;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.seg-btn:hover {
+  color: var(--text);
+}
+
+.seg-btn.active {
+  background: rgba(255, 255, 255, 0.14);
+  color: var(--text);
+  font-weight: 590;
+}
+
+/* macOS pill switch */
 .switch-btn {
   width: 38px;
   height: 22px;
@@ -226,7 +304,7 @@
 }
 
 .switch-btn.on {
-  background: var(--dia-green);
+  background: rgba(255, 255, 255, 0.92);
 }
 
 .switch-thumb {
@@ -236,53 +314,25 @@
   background: #ffffff;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
   transform: translateX(0);
-  transition: transform 0.18s var(--ease-out);
+  transition: transform 0.18s var(--ease-out), background 0.18s var(--ease-out);
 }
 
 .switch-btn.on .switch-thumb {
   transform: translateX(16px);
+  background: #1a1a1c;
 }
 
-/* Segmented Pill Group */
-.seg-group {
-  display: flex;
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 2px;
-  gap: 2px;
-}
-
-.seg-btn {
-  border: none;
-  background: transparent;
-  color: var(--text-muted);
-  padding: 4px 8px;
-  border-radius: 6px;
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-  cursor: pointer;
-}
-
-.seg-btn:hover {
-  color: var(--text);
-}
-
-
-.seg-btn.active {
-  background: rgba(255, 255, 255, 0.14);
-  color: var(--text);
-  font-weight: 500;
-}
-
-/* Tab Layout Visual Picker (Screenshot 4) */
+/* Tab layout visual picker */
 .layout-row {
   align-items: flex-start;
+  padding-top: 14px;
+  padding-bottom: 14px;
 }
 
 .layout-picker {
   display: flex;
   gap: 12px;
+  flex-shrink: 0;
 }
 
 .layout-card {
@@ -294,20 +344,21 @@
   align-items: center;
   gap: 6px;
   cursor: pointer;
-  font-size: 12px;
+  font-size: 13px;
+  padding: 0;
 }
 
 .layout-card.active {
   color: var(--text);
-  font-weight: 500;
+  font-weight: 590;
 }
 
 .layout-thumb {
   width: 82px;
   height: 54px;
   border-radius: 9px;
-  background: #2f3137;
-  color: #18191d;
+  background: #2a2a2e;
+  color: #161618;
   border: 2px solid transparent;
   padding: 5px;
   overflow: hidden;
@@ -316,7 +367,7 @@
 }
 
 .layout-card.active .layout-thumb {
-  border-color: var(--dia-green);
+  border-color: rgba(255, 255, 255, 0.85);
 }
 
 .thumb-topbar {
@@ -385,13 +436,32 @@
   flex: 1;
 }
 
+/* Clear-browsing-data checkbox row */
+.cbd-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  min-width: 0;
+}
+
+.cbd-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--text-secondary);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
 .import-status {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--green);
   min-height: 16px;
 }
 
-/* Vault UI inside Settings */
+/* ---------- Vault ---------- */
+
 .vault-toolbar {
   display: flex;
   align-items: center;
@@ -400,13 +470,14 @@
 
 .vault-toolbar input {
   flex: 1;
-  height: 30px;
-  border-radius: 8px;
+  min-width: 0;
+  height: 28px;
+  border-radius: 7px;
   border: 1px solid var(--border);
   background: var(--surface);
   color: var(--text);
   padding: 0 10px;
-  font-size: 12.5px;
+  font-size: 13px;
   outline: none;
   user-select: text;
 }
@@ -421,13 +492,14 @@
   border: none;
   background: transparent;
   color: var(--text);
-  padding: 10px 13px;
+  padding: 10px 14px;
   display: flex;
   align-items: center;
   gap: 10px;
   cursor: pointer;
   text-align: left;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  font-size: 13px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.055);
 }
 
 .vault-row:last-child {
@@ -446,7 +518,7 @@
 }
 
 .vault-form {
-  padding: 13px 15px;
+  padding: 14px;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -456,19 +528,19 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--text-muted);
 }
 
 .vfield input {
   width: 100%;
-  height: 30px;
+  height: 28px;
   border-radius: 7px;
   border: 1px solid var(--border);
   background: var(--surface);
   color: var(--text);
   padding: 0 9px;
-  font-size: 12.5px;
+  font-size: 13px;
   outline: none;
   user-select: text;
 }
@@ -485,21 +557,22 @@
   margin-top: 4px;
 }
 
-/* Per-Space Color Tint Swatches (CR-15) */
+/* ---------- Per-Space color swatches ---------- */
+
 .space-swatches {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 7px;
 }
 
 .space-swatch {
-  width: 16px;
-  height: 16px;
+  width: 20px;
+  height: 20px;
   border-radius: 50%;
   border: 2px solid transparent;
   cursor: pointer;
   padding: 0;
-  transition: transform 0.12s var(--ease-out), border-color 0.12s var(--ease-out);
+  transition: transform 0.12s var(--ease-out), border-color 0.12s var(--ease-out), box-shadow 0.12s var(--ease-out);
 }
 
 .space-swatch:hover {
@@ -508,6 +581,6 @@
 
 .space-swatch.active {
   border-color: #ffffff;
-  transform: scale(1.1);
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.22);
+  transform: scale(1.08);
 }
-

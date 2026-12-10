@@ -3,6 +3,7 @@ import { tablerIcon } from '../icons'
 import { $, escapeHTML, faviconForURL, hexToRgba, showToast, syncOverlays, ui } from '../state'
 import { bindFavoritesPreviewEvents, hideFavPreviewImmediate, renderFavoritesGrid, renderTopbarStrip } from './favorites'
 import { closeHistoryView } from './overlays'
+import { applySidebarWidth } from './sidebarResize'
 import { openSavePresetModal } from './workspaceExtra'
 
 const sidebarEl = $<HTMLElement>('sidebar')
@@ -488,6 +489,7 @@ export function renderSidebarAndSpaces (s: AppStateSnapshot, onRenderSelf: (snap
         ? hexToRgba(activeSpace.accent, 0.045)
         : 'transparent'
     document.documentElement.style.setProperty('--main-tint', mainTint)
+    applySidebarWidth(s.settings.sidebarWidth)
   }
 
   const sig = sidebarSignature(s, isTopbarMode)

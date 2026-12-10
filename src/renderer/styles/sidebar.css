@@ -1,5 +1,6 @@
 /* ================= SIDEBAR ================= */
 #sidebar {
+  position: relative;
   width: 252px;
   min-width: 252px;
   height: 100%;
@@ -7,6 +8,26 @@
   display: flex;
   flex-direction: column;
   transition: background 0.24s var(--ease-out);
+}
+
+/* CR-002: drag handle — resizable sidebar (232–560px), favorites tiers 6→4→3 */
+#sb-resize {
+  position: absolute;
+  top: 0;
+  right: -3px;
+  width: 6px;
+  height: 100%;
+  cursor: col-resize;
+  z-index: 30;
+}
+
+#sb-resize:hover {
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.14));
+}
+
+body.sb-resizing {
+  cursor: col-resize;
+  user-select: none;
 }
 
 #sidebar.hidden {
@@ -67,8 +88,8 @@
   border-radius: 7px;
   border: none;
   background: transparent;
-  font-weight: 500;
-  font-size: 12.5px;
+  font-weight: 590;
+  font-size: 13px;
   color: var(--text);
   cursor: pointer;
   -webkit-app-region: no-drag;
@@ -81,7 +102,7 @@
 
 .space-badge.compact {
   padding: 3px 7px;
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .private-pill {
@@ -118,7 +139,7 @@
   flex-shrink: 0;
 }
 
-/* 3-Column Dia Favorites Grid */
+/* Favorites grid — column tier driven by sidebar width (data-cols set in sidebarResize.ts) */
 .favorites-wrap {
   padding: 4px 12px 10px;
 }
@@ -126,26 +147,27 @@
 .favorites-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 7px;
+  gap: 6px;
 }
 
 .fav-tile {
   position: relative;
-  height: 46px;
+  height: 44px;
   border-radius: 11px;
   background: var(--tile-bg);
-  border: 1px solid rgba(255, 255, 255, 0.055);
+  border: 1px solid rgba(255, 255, 255, 0.05);
   color: var(--text);
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: background 0.15s var(--ease-out), border-color 0.15s var(--ease-out), transform 0.12s var(--ease-out);
+  transition: background 0.15s var(--ease-out), border-color 0.15s var(--ease-out), transform 0.14s var(--ease-out);
 }
 
 .fav-tile:hover {
   background: var(--tile-hover);
-  border-color: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.11);
+  transform: translateY(-1px);
 }
 
 .fav-tile:active {
@@ -168,15 +190,38 @@
 }
 
 .fav-icon {
-  width: 19px;
-  height: 19px;
-  border-radius: 4px;
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
   object-fit: contain;
 }
 
+#sidebar[data-cols='4'] .favorites-grid {
+  grid-template-columns: repeat(4, 1fr);
+}
+
+#sidebar[data-cols='4'] .fav-tile {
+  height: 40px;
+}
+
+#sidebar[data-cols='6'] .favorites-grid {
+  grid-template-columns: repeat(6, 1fr);
+  gap: 5px;
+}
+
+#sidebar[data-cols='6'] .fav-tile {
+  height: 34px;
+  border-radius: 9px;
+}
+
+#sidebar[data-cols='6'] .fav-icon {
+  width: 17px;
+  height: 17px;
+}
+
 .fav-badge {
-  font-size: 12px;
-  font-weight: 650;
+  font-size: 13px;
+  font-weight: 600;
   letter-spacing: 0.02em;
   color: var(--text);
 }
@@ -246,7 +291,8 @@
 
 .folder-hdr {
   font-size: 13px;
-  font-weight: 500;
+  font-weight: 590;
+  letter-spacing: 0;
   color: var(--text-secondary);
 }
 
@@ -261,14 +307,19 @@
   transition: transform 0.16s var(--ease-out);
 }
 
+.bm-row,
+.tab-row {
+  font-size: 13px;
+  font-weight: 590;
+  color: var(--text-secondary);
+}
+
 .bm-row {
   padding-left: 14px;
-  color: var(--text-secondary);
-  font-size: 12.5px;
 }
 
 .bm-row.active {
-  background: var(--surface-active);
+  background: rgba(255, 255, 255, 0.08);
   color: var(--text);
 }
 
@@ -302,8 +353,8 @@
 
 .new-tab-btn {
   color: var(--text-muted);
-  font-size: 12.5px;
-  font-weight: 500;
+  font-size: 13px;
+  font-weight: 590;
   margin: 4px 0;
   padding: 6px 12px;
   min-height: 32px;
@@ -321,7 +372,7 @@
 }
 
 .tab-row.active {
-  background: var(--surface-active);
+  background: rgba(255, 255, 255, 0.08);
   color: var(--text);
 }
 
@@ -362,7 +413,7 @@
 
 .tab-title {
   flex: 1;
-  font-size: 12.2px;
+  font-size: 13px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -481,7 +532,7 @@
 .footer-ram-btn {
   font-size: 11px;
   font-variant-numeric: tabular-nums;
-  font-weight: 500;
+  font-weight: 590;
 }
 
 .space-dots {
@@ -491,11 +542,11 @@
 }
 
 .space-dot-btn {
-  width: 6px;
-  height: 6px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
   border: none;
-  background: rgba(255, 255, 255, 0.24);
+  background: rgba(255, 255, 255, 0.22);
   cursor: pointer;
   padding: 0;
   transition: transform 0.14s var(--ease-out), background 0.14s var(--ease-out);
