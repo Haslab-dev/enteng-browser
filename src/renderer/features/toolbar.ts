@@ -185,6 +185,13 @@ function openSslPopover (): void {
   syncOverlays()
 }
 
+function setIcon (el: HTMLButtonElement, name: string, size: number, suffix = ''): void {
+  // CR-001: skip innerHTML re-parse when the icon is unchanged (runs on every state push)
+  if (el.dataset.icon === name + suffix) return
+  el.dataset.icon = name + suffix
+  el.innerHTML = tablerIcon(name, size) + suffix
+}
+
 function updateSecurityBadge (tab?: TabState): void {
   if (!tab || !tab.url || (!tab.url.startsWith('https://') && !tab.url.startsWith('http://'))) {
     addrSecBtnEl.classList.add('hidden')
@@ -194,7 +201,7 @@ function updateSecurityBadge (tab?: TabState): void {
   const isHttps = tab.url.startsWith('https://')
   addrSecBtnEl.classList.remove('hidden')
   addrSecBtnEl.classList.toggle('insecure', !isHttps)
-  addrSecBtnEl.innerHTML = isHttps ? tablerIcon('lock', 13) : `${tablerIcon('alert-triangle', 13)}<span>Not Secure</span>`
+  setIcon(addrSecBtnEl, isHttps ? 'lock' : 'alert-triangle', 13, isHttps ? '' : '<span>Not Secure</span>')
 }
 
 export function renderToolbars (s: AppStateSnapshot, activeTab?: TabState, splitTab?: TabState): void {
@@ -210,7 +217,7 @@ export function renderToolbars (s: AppStateSnapshot, activeTab?: TabState, split
   btnBackEl.disabled = !activeTab || !activeTab.canGoBack
   btnForwardEl.disabled = !activeTab || !activeTab.canGoForward
   btnReloadEl.disabled = !activeTab
-  btnReloadEl.innerHTML = tablerIcon(activeTab?.loading ? 'x' : 'refresh', 14)
+  setIcon(btnReloadEl, activeTab?.loading ? 'x' : 'refresh', 14)
   btnPinFavEl.disabled = !activeTab
   btnReaderEl.disabled = !activeTab
   btnReaderEl.classList.toggle('active', ui.readerOpen && Boolean(activeTab))
@@ -222,7 +229,7 @@ export function renderToolbars (s: AppStateSnapshot, activeTab?: TabState, split
   btnBookmarkEl.disabled = !activeTab
   btnCopyUrlEl.disabled = !activeTab
   btnMuteEl.disabled = !activeTab
-  btnMuteEl.innerHTML = tablerIcon(activeTab?.muted ? 'volume-off' : 'volume', 15)
+  setIcon(btnMuteEl, activeTab?.muted ? 'volume-off' : 'volume', 15)
   btnDevToolsEl.disabled = !activeTab
   btnAdblockPillEl.classList.toggle('active', s.settings.adblockEnabled)
   btnAdblockPillEl.title = s.settings.adblockEnabled ? 'Adblocker Active (Click to toggle)' : 'Adblocker Paused'
@@ -233,14 +240,14 @@ export function renderToolbars (s: AppStateSnapshot, activeTab?: TabState, split
     slSidebarBtn.classList.toggle('hidden', isTopbarMode)
     slBackBtn.disabled = !activeTab.canGoBack
     slForwardBtn.disabled = !activeTab.canGoForward
-    slReloadBtn.innerHTML = tablerIcon(activeTab.loading ? 'x' : 'refresh', 14)
-    slMuteBtn.innerHTML = tablerIcon(activeTab.muted ? 'volume-off' : 'volume', 14)
+    setIcon(slReloadBtn, activeTab.loading ? 'x' : 'refresh', 14)
+    setIcon(slMuteBtn, activeTab.muted ? 'volume-off' : 'volume', 14)
     updateAddressDisplay(slAddrHostEl, slAddrSepEl, slAddrTitleEl, slAddrFormEl, slAddrInputEl, activeTab)
 
     srBackBtn.disabled = !splitTab.canGoBack
     srForwardBtn.disabled = !splitTab.canGoForward
-    srReloadBtn.innerHTML = tablerIcon(splitTab.loading ? 'x' : 'refresh', 14)
-    srMuteBtn.innerHTML = tablerIcon(splitTab.muted ? 'volume-off' : 'volume', 14)
+    setIcon(srReloadBtn, splitTab.loading ? 'x' : 'refresh', 14)
+    setIcon(srMuteBtn, splitTab.muted ? 'volume-off' : 'volume', 14)
     updateAddressDisplay(srAddrHostEl, srAddrSepEl, srAddrTitleEl, srAddrFormEl, srAddrInputEl, splitTab)
   }
 }

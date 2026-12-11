@@ -1,19 +1,20 @@
 :root {
-  --bg: #1b1c20;
-  --sidebar-bg: #18191d;
-  --canvas: #222328;
-  --surface: var(--w006);
-  --surface-hover: var(--w0105);
-  --surface-active: var(--w0145);
-  --tile-bg: var(--w007);
-  --tile-hover: var(--w012);
-  --tile-active: var(--w016);
-  --folder-card: var(--w004);
-  --border: var(--w008);
-  --border-strong: var(--w014);
-  --text: #eceef2;
-  --text-secondary: #b5b9c5;
-  --text-muted: #8f94a3;
+  /* CR-002: Dia-neutral charcoal — no blue/violet cast, warm-neutral ramp */
+  --bg: #1a1a1c;
+  --sidebar-bg: #161618;
+  --canvas: #1f1f22;
+  --surface: var(--w0055);
+  --surface-hover: var(--w009);
+  --surface-active: var(--w013);
+  --tile-bg: var(--w006);
+  --tile-hover: var(--w01);
+  --tile-active: var(--w015);
+  --folder-card: var(--w0035);
+  --border: var(--w007);
+  --border-strong: var(--w012);
+  --text: #f4f4f6;
+  --text-secondary: #a4a4ab;
+  --text-muted: #77777e;
   --accent: #3b82f6;
   --dia-green: #2c7a26;
   --dia-green-hover: #24661f;
@@ -193,7 +194,7 @@ body,
   background: transparent;
   color: var(--text);
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
-  font-size: 13px;
+  font-size: 13.5px;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   line-height: 1.4;
@@ -214,5 +215,13 @@ body,
 /* When a live WebContentsView is visible, keep the viewport region transparent so overlays float over live pages */
 #app.has-live-tab {
   background: transparent;
+}
+
+/* CR-001 fix: while a live page view is on screen, the canvas region must never
+   paint — hover previews set overlayOpen which lifts this UI layer above the
+   page's WebContentsView, and the Space tint would blank it. */
+#app.has-live-tab #main {
+  background: transparent;
+  transition: none;
 }
 

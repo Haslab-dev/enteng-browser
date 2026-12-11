@@ -8,10 +8,21 @@ export class FaviconCache {
   private cacheDir: string
   private memCache = new Map<string, string>()
   private inFlight = new Set<string>()
+  private static readonly MEM_CACHE_MAX = 256
 
   constructor () {
     this.cacheDir = path.join(app.getPath('userData'), 'favicons')
     fs.mkdirSync(this.cacheDir, { recursive: true })
+  }
+
+  /** CR-001: bounded memoization — memCache previously grew unbounded for process lifetime. */
+  private memoize (host: string, dataUrl: string): void {
+    this.memCache.set(host, dataUrl)
+    while (this.memCache.size > FaviconCache.MEM_CACHE_MAX) {
+      const oldest = this.memCache.keys().next().value
+      if (oldest === undefined) break
+      this.memCache.delete(oldest)
+    }
   }
 
   getCachedDataUrl (rawUrl: string): string | undefined {
@@ -26,7 +37,7 @@ export class FaviconCache {
         const buf = fs.readFileSync(file)
         if (buf.length > 0) {
           const dataUrl = `data:image/png;base64,${buf.toString('base64')}`
-          this.memCache.set(host, dataUrl)
+          this.memoize(host, dataUrl)
           return dataUrl
         }
       } catch {
@@ -44,7 +55,7 @@ export class FaviconCache {
       if (item.favicon && item.favicon.startsWith('data:')) {
         const host = hostFromUrl(item.url)
         if (host && !this.memCache.has(host)) {
-          this.memCache.set(host, item.favicon)
+          this.memoize(host, item.favicon)
         }
         continue
       }
@@ -75,7 +86,7 @@ export class FaviconCache {
               const file = path.join(this.cacheDir, `${sanitizeHost(host)}.png`)
               await fs.promises.writeFile(file, arr)
               const dataUrl = `data:image/png;base64,${Buffer.from(arr).toString('base64')}`
-              this.memCache.set(host, dataUrl)
+              this.memoize(host, dataUrl)
               item.favicon = dataUrl
               changed = true
             }
@@ -107,7 +118,7 @@ export class FaviconCache {
       await fs.promises.writeFile(file, arr)
       const mime = res.headers.get('content-type')?.split(';')[0]?.trim() || 'image/png'
       const dataUrl = `data:${mime};base64,${Buffer.from(arr).toString('base64')}`
-      this.memCache.set(host, dataUrl)
+      this.memoize(host, dataUrl)
       return dataUrl
     } catch {
       return undefined

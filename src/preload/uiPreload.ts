@@ -108,6 +108,7 @@ const api = {
   navigate: (input: string, tabId?: string) => ipcRenderer.send('browser:navigate', input, tabId),
   switchSpace: (spaceId: string) => ipcRenderer.send('browser:switchSpace', spaceId),
   toggleSidebar: () => ipcRenderer.send('browser:toggleSidebar'),
+  liveResizeSidebar: (w: number) => ipcRenderer.send('sidebar:liveResize', w),
   updateSettings: (patch: Record<string, unknown>) => ipcRenderer.send('browser:updateSettings', patch),
   sleepTab: (tabId: string) => ipcRenderer.send('browser:sleepTab', tabId),
   sleepAllIdle: () => ipcRenderer.send('browser:sleepAllIdle'),

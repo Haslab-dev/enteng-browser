@@ -15,7 +15,7 @@ export function attachTabShortcutInterceptor (bm: BrowserWindowController, wc: W
     if (input.type !== 'keyDown') return
     const mod = process.platform === 'darwin' ? input.meta : input.control
 
-    if (key === 'escape' && bm.buildSnapshot().peekUrl) {
+    if (key === 'escape' && bm.peekUrl) { // CR-001: direct field read — buildSnapshot() here serialized all state per keystroke
       event.preventDefault()
       bm.closePeek()
       return
@@ -47,7 +47,7 @@ export function attachTabShortcutInterceptor (bm: BrowserWindowController, wc: W
       focusUI('shortcut:addressBar')
     } else if (key === 'w' && !input.shift && !input.alt) {
       event.preventDefault()
-      if (bm.buildSnapshot().peekUrl) bm.closePeek()
+      if (bm.peekUrl) bm.closePeek()
       else if (bm.activeTabId) bm.closeTab(bm.activeTabId)
     } else if (key === 'f' && !input.shift && !input.alt) {
       event.preventDefault()

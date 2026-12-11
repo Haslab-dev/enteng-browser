@@ -79,6 +79,9 @@ function registerSearchAndWindowIPC (services: SharedServices, resolveBm: Resolv
       services.shared.settings.sidebarVisible = patch.tabLayout === 'sidebar'
       for (const w of services.windows.values()) w.layoutViews()
     }
+    if (patch.sidebarWidth !== undefined) {
+      for (const w of services.windows.values()) w.layoutViews()
+    }
     if (patch.maxActiveTabs !== undefined) {
       for (const w of services.windows.values()) w.enforceActiveTabCap()
     }
@@ -96,6 +99,13 @@ function registerSearchAndWindowIPC (services: SharedServices, resolveBm: Resolv
     bm?.persistAndEmit()
   })
   ipcMain.on('ui:overlayOpen', (e, open: boolean) => resolveBm(e.sender.id)?.setOverlayOpen(open))
+  // CR-002: live sidebar drag — relayout page views every move without persisting
+  ipcMain.on('sidebar:liveResize', (e, w: number) => {
+    const width = Math.max(232, Math.min(560, Math.round(w)))
+    if (services.shared.settings.sidebarWidth === width) return
+    services.shared.settings.sidebarWidth = width
+    for (const win of services.windows.values()) win.layoutViews()
+  })
   ipcMain.on('ui:scratchpadSplit', (e, open: boolean) => resolveBm(e.sender.id)?.setScratchpadSplit(open))
   ipcMain.handle('scratchpad:read', () => readScratchpadFile())
   ipcMain.handle('scratchpad:write', (_e, text: string) => writeScratchpadFile(text))
@@ -746,16 +756,29 @@ function registerWebContentsIPC (services: SharedServices, resolveBm: ResolveBm)
   })
   ipcMain.on('peek:close', (e) => resolveBm(e.sender.id)?.closePeek())
   ipcMain.on('peek:expand', (e) => resolveBm(e.sender.id)?.expandPeekToTab())
+  // CR-001: tab:scrollY fires continuously while scrolling — coalesce the
+  // (resolveBm + views scan + tabs.find) lookup to ~5Hz per sender, keeping the latest value.
+  const scrollPending = new Map<number, { y: number; timer: ReturnType<typeof setTimeout> }>()
   ipcMain.on('tab:scrollY', (e, y: number) => {
-    const bm = resolveBm(e.sender.id)
-    if (!bm) return
-    for (const [id, view] of bm.views.entries()) {
-      if (view.webContents.id === e.sender.id) {
-        const tab = bm.tabs.find((t) => t.id === id)
-        if (tab) tab.scrollY = y
-        break
-      }
+    const pending = scrollPending.get(e.sender.id)
+    if (pending) {
+      pending.y = y
+      return
     }
+    const entry: { y: number; timer: ReturnType<typeof setTimeout> } = { y, timer: null as unknown as ReturnType<typeof setTimeout> }
+    entry.timer = setTimeout(() => {
+      scrollPending.delete(e.sender.id)
+      const bm = resolveBm(e.sender.id)
+      if (!bm) return
+      for (const [id, view] of bm.views.entries()) {
+        if (view.webContents.id === e.sender.id) {
+          const tab = bm.tabs.find((t) => t.id === id)
+          if (tab) tab.scrollY = entry.y
+          break
+        }
+      }
+    }, 200)
+    scrollPending.set(e.sender.id, entry)
   })
   ipcMain.on('tab:mediaCapture', (e, capturing: boolean) => {
     const bm = resolveBm(e.sender.id)
