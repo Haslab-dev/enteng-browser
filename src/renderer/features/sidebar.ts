@@ -489,11 +489,13 @@ export function renderSidebarAndSpaces (s: AppStateSnapshot, onRenderSelf: (snap
         ? `color-mix(in srgb, ${activeSpace.accent} 8.5%, var(--sidebar-bg))`
         : 'var(--sidebar-bg)'
     document.documentElement.style.setProperty('--sidebar-tint', tint)
-    // CR-001: Arc-style whole-window immersion — wash the canvas region too
+    // CR-001: Arc-style whole-window immersion — wash the canvas region too.
+    // Resolved against the ACTIVE palette for the same reason as --sidebar-tint:
+    // a raw rgba() baked from a dark base would stay dark in Light Mode.
     const mainTint = s.isPrivate
-      ? 'rgba(88, 60, 170, 0.10)'
+      ? 'color-mix(in srgb, #583caa 10%, var(--bg))'
       : extendTint
-        ? hexToRgba(activeSpace.accent, 0.045)
+        ? `color-mix(in srgb, ${activeSpace.accent} 4.5%, var(--bg))`
         : 'transparent'
     document.documentElement.style.setProperty('--main-tint', mainTint)
     applySidebarWidth(s.settings.sidebarWidth)

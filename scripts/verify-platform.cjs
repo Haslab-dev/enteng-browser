@@ -153,6 +153,71 @@ const TINT_PROBE = `(async () => {
   return out;
 })()`
 
+const EXTRA_PROBE = `(async () => {
+  // Covers the post-merge fixes: --main-tint theme awareness, divider contrast,
+  // and the favourites empty-state affordance.
+  // NOTE: no backticks in this comment — they would terminate the template literal.
+  const root = document.documentElement;
+  const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+  const kill = document.createElement('style');
+  kill.textContent = '*, *::before, *::after { transition: none !important; animation: none !important; }';
+  document.head.appendChild(kill);
+  await sleep(60);
+
+  const out = { mainTint: [], divider: null, vars: {}, hint: null, sidebarHeader: null };
+  const mainEl = document.getElementById('main');
+
+  const branches = {
+    private: 'color-mix(in srgb, #583caa 10%, var(--bg))',
+    extend: 'color-mix(in srgb, #3b6fd8 4.5%, var(--bg))'
+  };
+
+  for (const theme of ['dark', 'light']) {
+    root.dataset.theme = theme;
+    await sleep(40);
+    const g = (n) => getComputedStyle(root).getPropertyValue(n).trim();
+    out.vars[theme] = {
+      textMuted: g('--text-muted'),
+      textSecondary: g('--text-secondary'),
+      bg: g('--bg'),
+      sidebarBg: g('--sidebar-bg'),
+      privateSidebarBg: g('--private-sidebar-bg'),
+      elev4: g('--elev-4')
+    };
+    for (const [name, value] of Object.entries(branches)) {
+      root.style.setProperty('--main-tint', value);
+      await sleep(40);
+      out.mainTint.push({ theme, branch: name, mainBg: getComputedStyle(mainEl).backgroundColor });
+    }
+  }
+  root.style.removeProperty('--main-tint');
+
+  const divider = document.querySelector('.sb-section-divider');
+  out.divider = divider ? getComputedStyle(divider).backgroundColor : null;
+
+  const top = document.querySelector('.sb-top');
+  if (top) {
+    const ts = getComputedStyle(top);
+    out.sidebarHeader = { marginBottom: ts.marginBottom, borderBottomWidth: ts.borderBottomWidth };
+  }
+
+  const grid = document.getElementById('favorites-grid');
+  const hint = document.createElement('div');
+  hint.className = 'fav-empty-hint';
+  grid.appendChild(hint);
+  const hs = getComputedStyle(hint);
+  out.hint = {
+    spansAllColumns: hs.gridColumnStart === '1' && hs.gridColumnEnd === '-1',
+    borderStyle: hs.borderStyle,
+    height: hs.height
+  };
+  hint.remove();
+
+  kill.remove();
+  return out;
+})()`
+
 async function partA () {
   const css = CSS_ORDER
     .map((n) => fs.readFileSync(path.join(ROOT, 'src/renderer/styles', n + '.css'), 'utf8'))
@@ -225,7 +290,80 @@ async function partA () {
       `sidebar=${row.sidebarBg} luminance=${l === null ? 'unparsed' : l.toFixed(3)}`)
   }
 
+  // ---- Post-merge fixes ----
+  const x = await win.webContents.executeJavaScript(EXTRA_PROBE)
+
+  // 1) --main-tint must resolve against the active palette, not a baked rgba().
+  for (const row of x.mainTint) {
+    const c = parseColor(row.mainBg)
+    const l = c ? luminance(c) : null
+    const correctPolarity = l !== null && (row.theme === 'light' ? l > 0.5 : l < 0.1)
+    check(`POST/fix --main-tint branch "${row.branch}" resolves ${row.theme === 'light' ? 'light' : 'dark'} in ${row.theme} mode`,
+      c !== null && correctPolarity,
+      `#main=${row.mainBg} luminance=${l === null ? 'unparsed' : l.toFixed(3)}`)
+  }
+  const mainTintLum = x.mainTint.map((r) => {
+    const c = parseColor(r.mainBg)
+    return c ? luminance(c) : null
+  })
+  check('POST/fix --main-tint is theme-aware (same branch, different result per theme)',
+    mainTintLum.length >= 4 &&
+      mainTintLum[0] !== mainTintLum[2] && mainTintLum[1] !== mainTintLum[3],
+    `dark=[${mainTintLum[0]}, ${mainTintLum[1]}] light=[${mainTintLum[2]}, ${mainTintLum[3]}]`)
+
+  // 2) Divider must be visible (was alpha 0.06, imperceptible).
+  const divAlpha = alphaOf(x.divider)
+  check('POST/fix .sb-section-divider is visible (alpha >= 0.10)',
+    divAlpha !== null && divAlpha >= 0.1,
+    `background=${x.divider} alpha=${divAlpha === null ? 'unparsed' : divAlpha}`)
+
+  // 3) Sidebar header must be separated from the list below it.
+  check('POST/fix .sb-top separates from favourites/tab list',
+    x.sidebarHeader &&
+      parseFloat(x.sidebarHeader.marginBottom) >= 6 &&
+      parseFloat(x.sidebarHeader.borderBottomWidth) >= 1,
+    `margin-bottom=${x.sidebarHeader ? x.sidebarHeader.marginBottom : 'n/a'} border-bottom=${x.sidebarHeader ? x.sidebarHeader.borderBottomWidth : 'n/a'}`)
+
+  // 4) Favourites empty state must span the grid and look like a drop target.
+  check('POST/fix favourites empty state spans all columns with a dashed affordance',
+    x.hint && x.hint.spansAllColumns && x.hint.borderStyle === 'dashed',
+    `gridColumn=${x.hint ? `${x.hint.spansAllColumns}` : 'n/a'} borderStyle=${x.hint ? x.hint.borderStyle : 'n/a'} height=${x.hint ? x.hint.height : 'n/a'}`)
+
+  // 5) Light-mode muted text must clear the 4.5:1 body-text threshold on every surface.
+  const muted = parseColor(x.vars.light.textMuted)
+  const surfaces = {
+    '--bg': parseColor(x.vars.light.bg),
+    '--sidebar-bg': parseColor(x.vars.light.sidebarBg),
+    '--private-sidebar-bg': parseColor(x.vars.light.privateSidebarBg)
+  }
+  for (const [name, sfc] of Object.entries(surfaces)) {
+    const ratio = muted && sfc ? contrast(muted, sfc) : null
+    check(`POST/fix light --text-muted contrasts >= 4.5 on ${name}`,
+      ratio !== null && ratio >= 4.5,
+      `muted=${x.vars.light.textMuted} surface=${name} ratio=${ratio === null ? 'unparsed' : ratio.toFixed(2)}`)
+  }
+
+  // 6) Dark elevation ramp must stay neutral (CR-002 charcoal, no blue cast).
+  for (const theme of ['dark', 'light']) {
+    const e = parseColor(x.vars[theme].elev4)
+    if (!e) {
+      check(`POST/fix --elev-4 parses in ${theme} mode`, false, `raw=${x.vars[theme].elev4}`)
+      continue
+    }
+    check(`POST/fix --elev-4 has no blue cast in ${theme} mode (B-R <= 3)`,
+      e[2] - e[0] <= 3,
+      `rgb(${e.join(', ')}) B-R=${e[2] - e[0]}`)
+  }
+
   win.destroy()
+}
+
+function alphaOf (s) {
+  if (!s) return null
+  const m = String(s).match(/rgba?\([^)]*?([\d.]+)\s*\)$/)
+  if (m) return Number(m[1])
+  if (/^(#|color\()/.test(String(s).trim())) return 1
+  return null
 }
 
 function partB () {

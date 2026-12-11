@@ -25,7 +25,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Crash recovery card covered the sidebar (`WS-02`):** `.crash-overlay` used `position: absolute; inset: 0` while `#main` was not a containing block, so the card spanned the whole window. The element now lives inside `#main`, which gained `position: relative`.
 
 ### Added (verification)
-- `scripts/verify-platform.cjs` boots the real renderer offscreen and asserts 21 theme/overlay/spellcheck behaviours against **computed** styles, wired as `bun run verify:platform` and `bun run verify`. This catches regressions that `typecheck` and `build` cannot see.
+- `scripts/verify-platform.cjs` boots the real renderer offscreen and asserts 34 theme/overlay/spellcheck/sidebar behaviours against **computed** styles, wired as `bun run verify:platform` and `bun run verify`. This catches regressions that `typecheck` and `build` cannot see.
+
+#### Post-merge consolidation (`CR-001` / `CR-002` reconciliation)
+- **Favourites empty state:** with no pinned favourites the grid rendered nothing, leaving the sidebar blank directly under *New Tab*. A dashed full-width affordance ("Drag a tab here to pin it") now fills that space and doubles as the drop target hint.
+
+### Fixed (post-merge)
+- **`--main-tint` reintroduced the Light Mode bug:** `CR-001` added a second runtime tint (`--main-tint`) using a raw `rgba()` / `hexToRgba()` baked from a dark base, so the canvas region stayed darkened under the light palette. It now resolves via `color-mix(in srgb, <accent> 4.5%, var(--bg))`, and the now-unused `hexToRgba` helper was dropped.
+- **Sidebar had no vertical rhythm:** `#sidebar` is a flex column with no `gap`, so the Space header sat flush against the favourites grid and tab list. `.sb-top` gained an 8px bottom margin plus a hairline `border-bottom`.
+- **Section divider was invisible:** `.sb-section-divider` used `var(--w006)` (alpha 0.06), imperceptible on the CR-002 charcoal sidebar. Raised to `var(--w012)`.
+- **Dark elevation ramp carried a blue cast:** the `--elev-*` / `--thumb-*` surfaces were still tuned to the pre-`CR-002` blue-tinted base (up to B−R = +10), clashing with the new neutral charcoal. Retuned to a neutral, monotonic ramp (B−R ≤ +2).
+- **Light-mode muted text failed contrast:** `--text-muted` was `#737884`, only 4.05:1 on `--bg` and 3.63:1 on the private sidebar — below the 4.5:1 body-text threshold. Now `#5d626a`, clearing 5.03:1 against every light surface.
 
 ## [0.1.0] - 2026-12-09
 

@@ -53,18 +53,21 @@
   --w085: rgba(255, 255, 255, 0.85);
 
   /* CR-2026.12-PLATFORM-01 WS-01b: elevation ramp so raised surfaces
-     (modals, history, peek bar, scratchpad) follow the active palette. */
-  --elev-sunken: #141519;
-  --elev-0: #1a1b1e;
-  --elev-1: #1b1d23;
-  --elev-2: #1d1e22;
-  --elev-3: #1e2028;
-  --elev-4: #212226;
-  --elev-5: #23252b;
-  --elev-6: #25272d;
-  --elev-7: #2b2c31;
-  --thumb-bg: #2f3137;
-  --thumb-ink: #18191d;
+     (modals, history, peek bar, scratchpad) follow the active palette.
+     Retuned to the CR-002 neutral charcoal ramp: the previous values carried a
+     blue cast (B-R up to +10) that clashed with the now-neutral base. */
+  --elev-sunken: #141416;
+  --elev-0: #1a1a1c;
+  --elev-1: #1c1c1e;
+  --elev-2: #1e1e20;
+  --elev-3: #1f1f21;
+  --elev-4: #212123;
+  --elev-5: #232325;
+  --elev-6: #252527;
+  --elev-7: #2b2b2d;
+  --thumb-bg: #2f2f31;
+  /* Neutralised with the rest of the ramp (was #18191d, B-R=+5). */
+  --thumb-ink: #18181a;
   --private-sidebar-bg: #1b1724;
   --thumb-strong: #ffffff;
 }
@@ -86,7 +89,10 @@
   --border-strong: rgba(0, 0, 0, 0.16);
   --text: #1b1d22;
   --text-secondary: #4a4f5a;
-  --text-muted: #737884;
+  /* Was #737884: only 4.05:1 on --bg and 3.63:1 on the private sidebar, below
+     the 4.5 body-text threshold. #5d626a clears 5.0:1 against every light
+     surface (bg / sidebar / white modal / private sidebar). */
+  --text-muted: #5d626a;
   --accent: #2563eb;
   --sleep: #7c5cf0;
   --green: #0f9d63;

@@ -84,6 +84,17 @@ export function renderFavoritesGrid (s: AppStateSnapshot): void {
     }
   }
 
+  // Post-merge fix: with no favorites the grid collapsed to nothing, leaving the
+  // sidebar looking empty right under the New Tab row. Show an affordance instead.
+  if (s.favorites.length === 0) {
+    const hint = document.createElement('div')
+    hint.className = 'fav-empty-hint'
+    hint.innerHTML =
+      '<span class="fav-empty-plus" aria-hidden="true">+</span>' +
+      '<span>Drag a tab here to pin it</span>'
+    favoritesGridEl.appendChild(hint)
+  }
+
   for (const fav of s.favorites) {
     const linkedTab = s.tabs.find((t) => t.spaceId === s.activeSpaceId && t.sourceId === fav.id)
     const isFavActive = Boolean(linkedTab && linkedTab.id === s.activeTabId)

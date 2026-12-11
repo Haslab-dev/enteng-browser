@@ -78,6 +78,11 @@ body.sb-resizing {
   display: flex;
   align-items: center;
   -webkit-app-region: drag;
+  /* Post-merge fix: #sidebar is a flex column with no gap, so the Space badge
+     sat flush against the favourites grid / tab list. Give the header its own
+     bottom rhythm and a hairline separator. */
+  margin-bottom: 8px;
+  border-bottom: 1px solid var(--w006);
 }
 
 .space-badge {
@@ -148,6 +153,44 @@ body.sb-resizing {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 6px;
+}
+
+/* Post-merge fix: with no favorites the grid rendered nothing at all, leaving the
+   sidebar blank under the New Tab row. This affordance fills that space and
+   doubles as the drop target hint (the grid itself accepts drag/drop). */
+.fav-empty-hint {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 44px;
+  border-radius: 11px;
+  border: 1px dashed var(--w012);
+  background: var(--w0035);
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 500;
+  user-select: none;
+}
+
+.fav-empty-plus {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: var(--w008);
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1;
+}
+
+.favorites-grid.drag-over .fav-empty-hint {
+  border-color: var(--w024);
+  background: var(--w006);
+  color: var(--text-secondary);
 }
 
 .fav-tile {
@@ -346,7 +389,9 @@ body.sb-resizing {
 
 .sb-section-divider {
   height: 1px;
-  background: var(--w006);
+  /* Was var(--w006) = alpha 0.06, effectively invisible on the CR-002 charcoal
+     sidebar. --w012 reads as a real separator in both palettes. */
+  background: var(--w012);
   margin: 6px 4px;
   flex-shrink: 0;
 }
