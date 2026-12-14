@@ -770,6 +770,46 @@ kbd {
   color: var(--text-muted);
 }
 
+.notes-clipboard-drawer {
+  width: 360px;
+  gap: 8px;
+}
+
+.nc-form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.nc-input,
+.nc-textarea {
+  width: 100%;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  padding: 6px 9px;
+  font-size: 12.5px;
+  font-family: inherit;
+  outline: none;
+  user-select: text;
+}
+
+.nc-textarea {
+  resize: vertical;
+  min-height: 46px;
+}
+
+.nc-preview {
+  font-size: 12px;
+  color: var(--text-secondary);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  white-space: pre-wrap;
+  word-break: break-all;
+  max-height: 60px;
+  overflow: hidden;
+}
+
 /* CR-2026.12-PLATFORM-01 WS-02: page crash / hang recovery overlay */
 .find-count {
   font-size: 11px;

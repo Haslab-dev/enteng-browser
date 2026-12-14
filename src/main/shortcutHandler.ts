@@ -73,6 +73,9 @@ export function attachTabShortcutInterceptor (bm: BrowserWindowController, wc: W
     } else if (key === 'j' && input.shift && !input.alt) {
       event.preventDefault()
       focusUI('shortcut:downloads')
+    } else if (key === 'k' && input.shift && !input.alt) {
+      event.preventDefault()
+      focusUI('shortcut:notesClipboard')
     } else if (key === 'p' && !input.shift && !input.alt) {
       event.preventDefault()
       bm.printActiveTab()

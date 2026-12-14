@@ -3,6 +3,7 @@ import { tablerIcon } from './icons'
 import { closeAreaScreenshot, closeBoostsPopover, mountCaptureSolid, startAreaScreenshot } from './solid/Capture'
 import { closeCommandBar, mountCommandBarSolid, openCommandBar } from './solid/CommandBar'
 import { mountSolidShell } from './solid/mount'
+import { mountNotesClipboardSolid, toggleNotesClipboard } from './solid/NotesClipboard'
 import {
   closeFindBar,
   closeHistoryView,
@@ -17,7 +18,7 @@ import {
 } from './solid/Overlays'
 import { closeSettingsModal, mountSettingsSolid, openSettingsModal } from './solid/Settings'
 import { closeSpacePopover, mountSidebarSolid, openSidebarPeek, triggerFolderRename } from './solid/Sidebar'
-import { setActiveBloatWarning, setAppState, setMemoryStats } from './solid/store'
+import { recordBloatWarning, setAppState, setMemoryStats } from './solid/store'
 import { closeMoreMenu, closeSslPopover, focusActiveAddressBar, mountToolbarSolid } from './solid/Toolbar'
 import {
   cancelMruSwitcher,
@@ -52,7 +53,7 @@ mountSolidShell({
 })
 
 function showBloatWarning (warn: BloatWarning): void {
-  setActiveBloatWarning(warn)
+  recordBloatWarning(warn)
 }
 
 function updateMemoryUI (mem: MemoryStats): void {
@@ -119,6 +120,7 @@ mountToolbarSolid()
 mountCaptureSolid()
 mountCommandBarSolid()
 mountWorkspaceExtraSolid()
+mountNotesClipboardSolid()
 mountSettingsSolid(closeCommandBar)
 mountOverlaysSolid(
   () => {
@@ -190,6 +192,9 @@ window.addEventListener('mousedown', (e) => {
   ) {
     toggleDownloadsDrawer(false)
   }
+  if (ui.notesClipboardOpen && !$('notes-clipboard-drawer').contains(target) && !target?.closest('#btn-more-menu')) {
+    toggleNotesClipboard(false)
+  }
 })
 
 window.addEventListener('keydown', (e) => {
@@ -215,6 +220,7 @@ window.addEventListener('keydown', (e) => {
     else if (ui.commandBarOpen) closeCommandBar()
     else if (ui.settingsOpen) closeSettingsModal()
     else if (ui.downloadsDrawerOpen) toggleDownloadsDrawer(false)
+    else if (ui.notesClipboardOpen) toggleNotesClipboard(false)
     else if (ui.boostsPopoverOpen) closeBoostsPopover()
     else if (ui.moreMenuOpen) closeMoreMenu()
     else if (ui.sslPopoverOpen) closeSslPopover()
@@ -263,6 +269,9 @@ window.addEventListener('keydown', (e) => {
   } else if (key === 'j' && e.shiftKey) {
     e.preventDefault()
     toggleDownloadsDrawer()
+  } else if (key === 'k' && e.shiftKey) {
+    e.preventDefault()
+    toggleNotesClipboard()
   } else if (key === 'n' && !e.shiftKey) {
     e.preventDefault()
     window.enteng.newWindow(false)
@@ -297,6 +306,7 @@ window.enteng.onShortcut('shortcut:history', () =>
   })
 )
 window.enteng.onShortcut('shortcut:downloads', () => toggleDownloadsDrawer())
+window.enteng.onShortcut('shortcut:notesClipboard', () => toggleNotesClipboard())
 window.enteng.onShortcut('shortcut:screenshot', () => startAreaScreenshot())
 window.enteng.onShortcut('shortcut:reader', () =>
   void toggleReaderMode(() => {

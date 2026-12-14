@@ -3,6 +3,7 @@ import { render as solidRender } from 'solid-js/web'
 import type { HistoryEntry } from '../../shared/types'
 import { evaluateCommandQuery } from '../features/calculator'
 import { startAreaScreenshot, toggleBoostsPopover } from './Capture'
+import { toggleNotesClipboard } from './NotesClipboard'
 import { closeHistoryView, openHistoryView, toggleDownloadsDrawer, toggleReaderMode } from './Overlays'
 import { closeSettingsModal, openSettingsModal } from './Settings'
 import { $, displayHostFromUrl, faviconForURL, showToast, syncOverlays, ui } from '../state'
@@ -230,6 +231,12 @@ const commandCandidates = createMemo<RichCandidate[]>(() => {
       label: 'Capture Area Screenshot',
       sub: '⌘⇧X',
       run: () => startAreaScreenshot()
+    },
+    {
+      group: 'Quick Actions',
+      label: 'Open Notes Clipboard (Copy & Paste)',
+      sub: '⌘⇧K',
+      run: () => toggleNotesClipboard(true)
     },
     {
       group: 'Quick Actions',

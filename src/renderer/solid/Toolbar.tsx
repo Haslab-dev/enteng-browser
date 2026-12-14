@@ -2,6 +2,7 @@ import { createEffect, createRoot, createSignal, For, Show } from 'solid-js'
 import { render as solidRender } from 'solid-js/web'
 import type { TabState } from '../../shared/types'
 import { activeHostname, startAreaScreenshot, toggleBoostsPopover } from './Capture'
+import { toggleNotesClipboard } from './NotesClipboard'
 import { toggleReaderMode } from './Overlays'
 import { tablerIcon } from '../icons'
 import { $, showToast, syncOverlays, ui } from '../state'
@@ -85,6 +86,18 @@ function MoreMenuPopover (props: { hostEl: HTMLElement }) {
         <Icon name="camera" size={14} />
         <span class="more-menu-item-text">Area Screenshot</span>
         <span class="more-menu-kbd">⌘⇧X</span>
+      </button>
+      <button
+        role="menuitem"
+        class="more-menu-item"
+        onClick={() => {
+          closeMoreMenu()
+          toggleNotesClipboard(true)
+        }}
+      >
+        <Icon name="copy" size={14} />
+        <span class="more-menu-item-text">Notes Clipboard</span>
+        <span class="more-menu-kbd">⌘⇧K</span>
       </button>
       <button
         id="btn-mute"

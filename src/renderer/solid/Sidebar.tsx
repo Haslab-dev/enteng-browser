@@ -9,7 +9,7 @@ import { activateOnKey } from './a11y'
 import { hideFavPreviewImmediate, mountFavoritesSolid } from './Favorites'
 import { Icon } from './Icon'
 import { openSettingsModal } from './Settings'
-import { appState } from './store'
+import { appState, scheduleHideTabBloatToast, scheduleShowTabBloatToast } from './store'
 
 const [renamingFolderId, setRenamingFolderId] = createSignal<string | null>(null)
 const [spacePopoverPos, setSpacePopoverPos] = createSignal<{ left: number; top: number } | null>(null)
@@ -59,7 +59,7 @@ function scheduleShowFolderPeek (folder: BookmarkFolder, anchorEl: HTMLElement):
       top: Math.max(12, Math.min(rect.top - 4, window.innerHeight - 260))
     })
     syncOverlays()
-  }, 180)
+  }, 380)
 }
 
 export function triggerFolderRename (folderId: string): void {
@@ -386,6 +386,8 @@ function TabsList (props: { splitDropzoneEl: HTMLElement }) {
             tabIndex={0}
             class={`tab-row${isActive() ? ' active' : ''}${isSplit() ? ' split' : ''}${tab.sleeping ? ' sleeping' : ''}${tab.loading ? ' loading' : ''}${tab.crashed ? ' crashed' : ''}`}
             draggable={true}
+            onMouseEnter={() => scheduleShowTabBloatToast(tab.id)}
+            onMouseLeave={() => scheduleHideTabBloatToast()}
             onDragStart={() => {
               ui.draggingTabId = tab.id
               const activeId = appState()?.activeTabId

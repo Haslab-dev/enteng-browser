@@ -139,6 +139,10 @@ const api = {
   hardReload: () => ipcRenderer.send('tab:hardReload'),
   viewSource: () => ipcRenderer.send('tab:viewSource'),
   clearOriginData: (): Promise<boolean> => ipcRenderer.invoke('tab:clearOriginData'),
+  pasteTextToActiveTab: (text: string) => ipcRenderer.send('tab:pasteText', text),
+  saveNoteClip: (payload: { id?: string | null; title: string; content: string; tag?: string }) =>
+    ipcRenderer.send('notes:save', payload),
+  deleteNoteClip: (id: string) => ipcRenderer.send('notes:delete', id),
   closePeek: () => ipcRenderer.send('peek:close'),
   expandPeek: () => ipcRenderer.send('peek:expand'),
   setOverlayOpen: (open: boolean) => ipcRenderer.send('ui:overlayOpen', open),

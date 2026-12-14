@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron'
+import { app, BrowserWindow, clipboard, dialog, ipcMain, shell } from 'electron'
 import * as fs from 'fs'
 import { AutofillLookupResult, BrowserSettings, ClearBrowsingDataOptions, ShortcutItem, SiteBoostRule, Space, TabState } from '../shared/types'
 import { applySiteBoostToWebContents } from './boostsHelper'
@@ -793,6 +793,54 @@ function registerWebContentsIPC (services: SharedServices, resolveBm: ResolveBm)
     if (view) view.webContents.stopFindInPage('clearSelection')
   })
   ipcMain.on('tab:resetZoom', (e) => resolveBm(e.sender.id)?.adjustZoom(0, true))
+  ipcMain.on('tab:pasteText', (e, text: string) => {
+    const bm = resolveBm(e.sender.id)
+    if (!bm || !text) return
+    clipboard.writeText(text)
+    const view = bm.activeTabId ? bm.views.get(bm.activeTabId) : undefined
+    if (view && !view.webContents.isDestroyed()) {
+      view.webContents.focus()
+      void view.webContents.insertText(text)
+    }
+  })
+  ipcMain.on('notes:save', (e, payload: { id?: string | null; title: string; content: string; tag?: string }) => {
+    const bm = resolveBm(e.sender.id)
+    const title = (payload?.title || '').trim()
+    const content = payload?.content || ''
+    const tag = payload?.tag?.trim() || undefined
+    if (!content.trim()) return
+    const now = Date.now()
+    const list = services.shared.notesClipboard
+    if (payload?.id) {
+      const existing = list.find((n) => n.id === payload.id)
+      if (existing) {
+        existing.title = title || content.slice(0, 32)
+        existing.content = content
+        existing.tag = tag
+        existing.updatedAt = now
+      }
+    } else {
+      list.unshift({
+        id: `note-${now}-${Math.random().toString(36).slice(2, 6)}`,
+        title: title || content.slice(0, 32),
+        content,
+        tag,
+        updatedAt: now
+      })
+    }
+    if (bm) services.saveSharedState(bm)
+    bm?.emitStatePublic()
+    services.broadcastShared(bm?.windowId)
+  })
+  ipcMain.on('notes:delete', (e, id: string) => {
+    const bm = resolveBm(e.sender.id)
+    const idx = services.shared.notesClipboard.findIndex((n) => n.id === id)
+    if (idx === -1) return
+    services.shared.notesClipboard.splice(idx, 1)
+    if (bm) services.saveSharedState(bm)
+    bm?.emitStatePublic()
+    services.broadcastShared(bm?.windowId)
+  })
   ipcMain.on('tab:hardReload', (e) => {
     const bm = resolveBm(e.sender.id)
     const view = bm?.activeTabId ? bm.views.get(bm.activeTabId) : undefined

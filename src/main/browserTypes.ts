@@ -3,6 +3,7 @@ import {
   BookmarkFolder,
   BrowserSettings,
   DownloadStatus,
+  NoteClipItem,
   PendingCredentialPrompt,
   PendingPermissionPrompt,
   PermissionDecision,
@@ -47,6 +48,7 @@ export interface SharedAppData {
   permissions: Record<string, Record<string, PermissionDecision>>
   neverSaveOrigins: string[]
   downloadHistory: DownloadStatus[]
+  notesClipboard: NoteClipItem[]
 }
 
 export interface PendingPermissionEntry {
@@ -124,6 +126,7 @@ export interface BrowserWindowController {
   saveLastScreenshotPng(): Promise<string | null>
   extractReaderFromActiveTab(): Promise<ReaderArticle | null>
   setOverlayOpen(open: boolean): void
+  shutdown(): void
   adjustZoom(delta: number, reset?: boolean): void
   setScratchpadSplit(open: boolean): void
   saveWorkspacePreset(name: string): WorkspacePreset | null

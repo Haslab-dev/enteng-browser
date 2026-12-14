@@ -30,7 +30,8 @@ export function createSharedServices (
     zoomLevels: data.zoomLevels || {},
     permissions: data.permissions || {},
     neverSaveOrigins: data.neverSaveOrigins || [],
-    downloadHistory: (data.downloads || []).slice(0, 50)
+    downloadHistory: (data.downloads || []).slice(0, 50),
+    notesClipboard: data.notesClipboard || []
   }
 
   let servicesRef!: SharedServices
@@ -130,7 +131,8 @@ export function createSharedServices (
             zoomLevels: shared.zoomLevels,
             permissions: shared.permissions,
             neverSaveOrigins: shared.neverSaveOrigins,
-            downloads: shared.downloadHistory.slice(0, 50)
+            downloads: shared.downloadHistory.slice(0, 50),
+            notesClipboard: shared.notesClipboard
           }
       store.scheduleSave(persisted)
     }

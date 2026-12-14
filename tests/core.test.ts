@@ -3,6 +3,7 @@ import * as fs from 'fs'
 import * as path from 'path'
 import { evaluateCommandQuery } from '../src/renderer/features/calculator'
 import { activateOnKey } from '../src/renderer/solid/a11y'
+import { registrableDomain } from '../src/shared/domain'
 
 describe('Command Bar Calculator & Unit Converter', () => {
   it('evaluates arithmetic expressions safely', () => {
@@ -18,6 +19,16 @@ describe('Command Bar Calculator & Unit Converter', () => {
   it('returns null for non-math queries', () => {
     expect(evaluateCommandQuery('github.com')).toBeNull()
     expect(evaluateCommandQuery('hello world')).toBeNull()
+  })
+})
+
+describe('Password Vault Domain Matching', () => {
+  it('matches registrable domains across subdomains like Apple/Google/Indonesian gov', () => {
+    expect(registrableDomain('account.apple.com')).toBe('apple.com')
+    expect(registrableDomain('appstoreconnect.apple.com')).toBe('apple.com')
+    expect(registrableDomain('idmsa.apple.com')).toBe('apple.com')
+    expect(registrableDomain('auth.inapas.go.id')).toBe('inapas.go.id')
+    expect(registrableDomain('evil-apple.com')).toBe('evil-apple.com')
   })
 })
 

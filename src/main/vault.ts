@@ -3,6 +3,7 @@ import * as crypto from 'crypto'
 import * as fs from 'fs'
 import * as path from 'path'
 import { URL } from 'url'
+import { registrableDomain } from '../shared/domain'
 import { CredentialPromptItem, VaultDetail, VaultListItem } from '../shared/types'
 
 interface LegacyStoredCredential {
@@ -471,26 +472,64 @@ export class PasswordVault {
   async getCredentialsForURL (pageUrl: string): Promise<CredentialPromptItem[]> {
     const origin = normalizeOrigin(pageUrl)
     if (!origin) return []
+    const pageHost = hostFromOrigin(origin)
+    const pageReg = pageHost ? registrableDomain(pageHost) : null
+
+    const matchesEntry = (entryOrigin: string): { match: boolean; exact: boolean; host: string } => {
+      if (entryOrigin === origin) return { match: true, exact: true, host: pageHost || entryOrigin }
+      const entryHost = hostFromOrigin(entryOrigin)
+      if (!entryHost || !pageReg) return { match: false, exact: false, host: entryHost || entryOrigin }
+      if (registrableDomain(entryHost) === pageReg) {
+        return { match: true, exact: false, host: entryHost }
+      }
+      return { match: false, exact: false, host: entryHost }
+    }
+
+    const exactOut: CredentialPromptItem[] = []
+    const domainOut: CredentialPromptItem[] = []
+
     if (this.envelope) {
       if (!this.e2eeKey) return []
-      const out: CredentialPromptItem[] = []
       for (const entry of this.unlockedEntries.values()) {
-        if (entry.origin === origin) {
-          out.push({ id: entry.id, username: entry.username, password: entry.password })
+        const m = matchesEntry(entry.origin)
+        if (!m.match) continue
+        const item: CredentialPromptItem = {
+          id: entry.id,
+          username: entry.username,
+          password: entry.password,
+          origin: m.host
         }
+        if (m.exact) exactOut.push(item)
+        else domainOut.push(item)
       }
-      return out
+      return [...exactOut, ...domainOut]
     }
-    const out: CredentialPromptItem[] = []
+
     for (const item of this.legacyItems) {
-      if (item.origin !== origin) continue
+      const m = matchesEntry(item.origin)
+      if (!m.match) continue
       try {
-        out.push({ id: item.id, username: item.username, password: await this.decryptLegacy(item.encryptedPassword) })
+        const dec: CredentialPromptItem = {
+          id: item.id,
+          username: item.username,
+          password: await this.decryptLegacy(item.encryptedPassword),
+          origin: m.host
+        }
+        if (m.exact) exactOut.push(dec)
+        else domainOut.push(dec)
       } catch {
         // skip
       }
     }
-    return out
+    return [...exactOut, ...domainOut]
+  }
+}
+
+function hostFromOrigin (rawOrigin: string): string {
+  try {
+    return new URL(rawOrigin).hostname.toLowerCase()
+  } catch {
+    return ''
   }
 }
 

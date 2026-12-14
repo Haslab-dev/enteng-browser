@@ -194,8 +194,20 @@ export function createTabWebContentsView (
     if (choice === 0) event.preventDefault()
   })
 
-  wc.on('certificate-error', (event, url, error, certificate, callback) => {
+  const trustedCertHosts = new Set<string>()
+  wc.on('certificate-error', (event, url, error, certificate, callback, isMainFrame) => {
+    if (!isMainFrame) return
     event.preventDefault()
+    let host = ''
+    try {
+      host = new URL(url).host
+    } catch {
+      host = ''
+    }
+    if (host && trustedCertHosts.has(host)) {
+      callback(true)
+      return
+    }
     void dialog
       .showMessageBox({
         type: 'warning',
@@ -206,7 +218,11 @@ export function createTabWebContentsView (
         message: `Certificate error for ${url}`,
         detail: `${error}${certificate?.issuerName ? ` (${certificate.issuerName})` : ''}`
       })
-      .then(({ response }) => callback(response === 1))
+      .then(({ response }) => {
+        const allow = response === 1
+        if (allow && host) trustedCertHosts.add(host)
+        callback(allow)
+      })
       .catch(() => callback(false))
   })
 

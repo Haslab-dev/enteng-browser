@@ -343,7 +343,29 @@ function buildAutofillBox (input: HTMLInputElement, creds: CredentialPromptItem[
   for (const c of creds) {
     const btn = document.createElement('button')
     styleButton(btn)
-    btn.textContent = `🔑 ${c.username || '(saved user)'}`
+    btn.style.display = 'flex'
+    btn.style.alignItems = 'center'
+    btn.style.justifyContent = 'space-between'
+    btn.style.gap = '10px'
+
+    const left = document.createElement('div')
+    left.style.cssText = 'display:flex;flex-direction:column;min-width:0;flex:1;'
+    const userLine = document.createElement('span')
+    userLine.style.cssText = 'font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;'
+    userLine.textContent = `🔑 ${c.username || '(saved user)'}`
+    const passLine = document.createElement('span')
+    passLine.style.cssText = 'font-size:10.5px;opacity:0.55;letter-spacing:1px;'
+    passLine.textContent = '••••••••••'
+    left.append(userLine, passLine)
+    btn.appendChild(left)
+
+    if (c.origin) {
+      const hostSpan = document.createElement('span')
+      hostSpan.style.cssText = 'font-size:11px;opacity:0.6;white-space:nowrap;flex-shrink:0;'
+      hostSpan.textContent = c.origin
+      btn.appendChild(hostSpan)
+    }
+
     btn.title = c.username ? `Fill ${c.username}` : 'Fill saved password'
     btn.addEventListener('mousedown', (ev) => {
       ev.preventDefault()
@@ -388,6 +410,16 @@ function buildAutofillBox (input: HTMLInputElement, creds: CredentialPromptItem[
     })
     box.appendChild(hint)
   }
+
+  const manageBtn = document.createElement('button')
+  styleButton(manageBtn, '#9ca3af')
+  manageBtn.textContent = 'Manage Passwords...'
+  manageBtn.addEventListener('mousedown', (ev) => {
+    ev.preventDefault()
+    ipcRenderer.send('vault:openUI')
+    removeAutofillBox()
+  })
+  box.appendChild(manageBtn)
 
   const host = document.body || document.documentElement
   host.appendChild(box)

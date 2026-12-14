@@ -1,10 +1,27 @@
 import { createEffect } from 'solid-js'
 import { syncOverlays, ui } from '../state'
-import { activeBloatWarning, setActiveBloatWarning, showSolidToast } from './store'
+import {
+  activeBloatWarning,
+  appState,
+  cancelHideTabBloatToast,
+  clearBloatWarning,
+  scheduleHideTabBloatToast,
+  showSolidToast
+} from './store'
 
 export function BloatToast (props: { hostEl: HTMLElement }) {
+  props.hostEl.onmouseenter = () => cancelHideTabBloatToast()
+  props.hostEl.onmouseleave = () => scheduleHideTabBloatToast()
+
   createEffect(() => {
     const warn = activeBloatWarning()
+    if (warn) {
+      const tab = appState()?.tabs.find((t) => t.id === warn.tabId)
+      if (!tab || tab.sleeping) {
+        clearBloatWarning(warn.tabId)
+        return
+      }
+    }
     ui.bloatToastOpen = Boolean(warn)
     props.hostEl.classList.toggle('hidden', !warn)
     syncOverlays()
@@ -22,7 +39,7 @@ export function BloatToast (props: { hostEl: HTMLElement }) {
     const warn = activeBloatWarning()
     if (!warn) return
     const tabId = warn.tabId
-    setActiveBloatWarning(null)
+    clearBloatWarning(tabId)
     if (ui.state?.activeTabId === tabId) {
       showSolidToast('Switch away from active tab before sleeping')
       return
@@ -35,7 +52,7 @@ export function BloatToast (props: { hostEl: HTMLElement }) {
     const warn = activeBloatWarning()
     if (!warn) return
     const tabId = warn.tabId
-    setActiveBloatWarning(null)
+    clearBloatWarning(tabId)
     window.enteng.reload(tabId)
   }
 
@@ -43,7 +60,7 @@ export function BloatToast (props: { hostEl: HTMLElement }) {
     const warn = activeBloatWarning()
     if (!warn) return
     window.enteng.ignoreBloatTab(warn.tabId)
-    setActiveBloatWarning(null)
+    clearBloatWarning(warn.tabId)
   }
 
   return (

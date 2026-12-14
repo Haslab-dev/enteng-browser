@@ -331,21 +331,42 @@ app.whenReady().then(async () => {
 
 let isQuitting = false
 
-app.on('before-quit', (event) => {
+function forceCleanExit (): void {
   if (isQuitting) return
   isQuitting = true
   services?.syncMgr.stop()
   if (services) {
-    event.preventDefault()
-    void services.sessionMgr.flushAllPersistentSessions().finally(() => {
-      app.quit()
+    for (const bm of Array.from(services.windows.values())) {
+      try {
+        bm.shutdown()
+      } catch {
+        // ignore
+      }
+      try {
+        if (!bm.win.isDestroyed()) bm.win.destroy()
+      } catch {
+        // ignore
+      }
+    }
+    const flush = services.sessionMgr.flushAllPersistentSessions()
+    const timeout = new Promise<void>((resolve) => setTimeout(resolve, 400))
+    void Promise.race([flush, timeout]).finally(() => {
+      app.exit(0)
     })
+  } else {
+    app.exit(0)
   }
+}
+
+app.on('before-quit', (event) => {
+  if (isQuitting) return
+  event.preventDefault()
+  forceCleanExit()
 })
 
 for (const sig of ['SIGINT', 'SIGTERM'] as const) {
   process.on(sig, () => {
-    app.quit()
+    forceCleanExit()
   })
 }
 

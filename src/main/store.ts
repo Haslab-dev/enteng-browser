@@ -5,6 +5,7 @@ import {
   BookmarkFolder,
   BrowserSettings,
   DownloadStatus,
+  NoteClipItem,
   PermissionDecision,
   ShortcutItem,
   SiteBoostRule,
@@ -29,6 +30,7 @@ export interface PersistedData {
   permissions?: Record<string, Record<string, PermissionDecision>>
   neverSaveOrigins?: string[]
   downloads?: DownloadStatus[]
+  notesClipboard?: NoteClipItem[]
 }
 
 const DEFAULT_DATA: PersistedData = {
@@ -95,7 +97,8 @@ const DEFAULT_DATA: PersistedData = {
   presets: [],
   permissions: {},
   neverSaveOrigins: [],
-  downloads: []
+  downloads: [],
+  notesClipboard: []
 }
 
 export class StateStore {
@@ -155,7 +158,8 @@ export class StateStore {
               ...d,
               state: d.state === 'progressing' ? 'interrupted' : d.state
             }))
-          : []
+          : [],
+        notesClipboard: Array.isArray(parsed.notesClipboard) ? parsed.notesClipboard : []
       }
     } catch (err) {
       console.warn('[store] failed to load state, using defaults:', err)

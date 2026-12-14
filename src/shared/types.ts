@@ -186,6 +186,7 @@ export interface CredentialPromptItem {
   id: string
   username: string
   password: string
+  origin?: string
 }
 
 /**
@@ -227,6 +228,14 @@ export interface PendingCredentialPrompt {
   isUpdate?: boolean
 }
 
+export interface NoteClipItem {
+  id: string
+  title: string
+  content: string
+  tag?: string
+  updatedAt: number
+}
+
 export interface AppStateSnapshot {
   windowId?: string
   isPrivate?: boolean
@@ -255,4 +264,5 @@ export interface AppStateSnapshot {
   historyCount: number
   vaultCount: number
   pendingSaveCredential: PendingCredentialPrompt | null
+  notesClipboard?: NoteClipItem[]
 }

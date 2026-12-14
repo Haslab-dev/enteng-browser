@@ -48,7 +48,7 @@ function scheduleShowFavPreview (fav: ShortcutItem, anchorEl: HTMLElement): void
     })
     ui.favPreviewOpen = true
     syncOverlays()
-  }, 280)
+  }, 750)
 }
 
 function FavoriteTile (props: { fav: ShortcutItem }) {

@@ -131,6 +131,9 @@ declare global {
       hardReload: () => void
       viewSource: () => void
       clearOriginData: () => Promise<boolean>
+      pasteTextToActiveTab: (text: string) => void
+      saveNoteClip: (payload: { id?: string | null; title: string; content: string; tag?: string }) => void
+      deleteNoteClip: (id: string) => void
       closePeek: () => void
       expandPeek: () => void
       setOverlayOpen: (open: boolean) => void
@@ -176,6 +179,7 @@ export const ui = {
   folderPeekOpen: false,
   sslPopoverOpen: false,
   moreMenuOpen: false,
+  notesClipboardOpen: false,
   downloadsDrawerOpen: false,
   bloatToastOpen: false,
   boostsPopoverOpen: false,
@@ -219,6 +223,7 @@ export function syncOverlays (): void {
     ui.folderPeekOpen ||
     ui.sslPopoverOpen ||
     ui.moreMenuOpen ||
+    ui.notesClipboardOpen ||
     ui.downloadsDrawerOpen ||
     ui.boostsPopoverOpen ||
     ui.screenshotOpen ||

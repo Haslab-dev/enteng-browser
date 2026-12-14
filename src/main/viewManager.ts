@@ -819,7 +819,7 @@ export class BrowserManager implements BrowserWindowController {
     const thresholdMB = this.settings.bloatThresholdMB ?? 650
     const now = Date.now()
     for (const tab of this.tabs) {
-      if (tab.sleeping || this.ignoredBloatTabs.has(tab.id)) continue
+      if (tab.sleeping || tab.id === this.activeTabId || this.ignoredBloatTabs.has(tab.id)) continue
       const view = this.views.get(tab.id)
       if (!view || view.webContents.isDestroyed()) continue
       const proc = metricsByPid.get(view.webContents.getOSProcessId())
@@ -956,7 +956,8 @@ export class BrowserManager implements BrowserWindowController {
       zoomLevels: this.zoomLevels,
       permissions: this.permissions,
       neverSaveOrigins: this.services.shared.neverSaveOrigins,
-      downloads: this.downloadHistory.slice(0, 50)
+      downloads: this.downloadHistory.slice(0, 50),
+      notesClipboard: this.services.shared.notesClipboard
     }
   }
 
@@ -988,7 +989,8 @@ export class BrowserManager implements BrowserWindowController {
       syncStatus: this.services.syncMgr.getStatus(),
       historyCount: this.services.history.count(),
       vaultCount: this.services.vault.count(),
-      pendingSaveCredential: this.pendingSaveCredential
+      pendingSaveCredential: this.pendingSaveCredential,
+      notesClipboard: this.services.shared.notesClipboard
     }
   }
 
