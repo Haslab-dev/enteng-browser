@@ -25,6 +25,14 @@ export function attachTabShortcutInterceptor (bm: BrowserWindowController, wc: W
       bm.sendShortcut('shortcut:mruStep', Boolean(input.shift))
       return
     }
+    if (input.control && !input.meta && !input.alt && !input.shift && /^[1-9]$/.test(key)) {
+      const target = bm.services.shared.spaces[Number(key) - 1]
+      if (target && !bm.isPrivate) {
+        event.preventDefault()
+        bm.switchSpace(target.id)
+      }
+      return
+    }
     if (!mod) return
 
     const focusUI = (channel: string, payload?: unknown) => bm.sendShortcut(channel, payload)
@@ -77,6 +85,13 @@ export function attachTabShortcutInterceptor (bm: BrowserWindowController, wc: W
     } else if (key === 'n' && input.shift && !input.alt) {
       event.preventDefault()
       void bm.services.createWindow({ isPrivate: true })
+    } else if ((key === 'r' || input.code === 'KeyR') && input.shift && !input.alt) {
+      event.preventDefault()
+      if (!wc.isDestroyed()) wc.reloadIgnoringCache()
+    } else if ((key === 'u' || input.code === 'KeyU') && !input.shift && !input.alt) {
+      event.preventDefault()
+      const u = wc.getURL()
+      if (u && !u.startsWith('view-source:')) bm.openTab(`view-source:${u}`, true)
     } else if ((key === 'i' || input.code === 'KeyI') && input.alt && !input.shift) {
       event.preventDefault()
       if (wc.isDevToolsOpened()) wc.closeDevTools()

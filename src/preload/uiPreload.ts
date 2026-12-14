@@ -104,6 +104,7 @@ const api = {
   togglePinTab: (tabId: string) => ipcRenderer.send('browser:togglePinTab', tabId),
   pinActiveToFavorites: () => ipcRenderer.send('browser:pinActiveToFavorites'),
   createSpace: (name: string) => ipcRenderer.send('browser:createSpace', name),
+  deleteSpace: (spaceId: string) => ipcRenderer.send('browser:deleteSpace', spaceId),
   createFolder: (name: string) => ipcRenderer.send('browser:createFolder', name),
   navigate: (input: string, tabId?: string) => ipcRenderer.send('browser:navigate', input, tabId),
   switchSpace: (spaceId: string) => ipcRenderer.send('browser:switchSpace', spaceId),
@@ -134,6 +135,10 @@ const api = {
   saveScreenshotPng: (): Promise<string | null> => ipcRenderer.invoke('tab:saveScreenshotPng'),
   findInPage: (query: string, forward: boolean) => ipcRenderer.send('tab:find', query, forward),
   stopFindInPage: () => ipcRenderer.send('tab:stopFind'),
+  resetZoom: () => ipcRenderer.send('tab:resetZoom'),
+  hardReload: () => ipcRenderer.send('tab:hardReload'),
+  viewSource: () => ipcRenderer.send('tab:viewSource'),
+  clearOriginData: (): Promise<boolean> => ipcRenderer.invoke('tab:clearOriginData'),
   closePeek: () => ipcRenderer.send('peek:close'),
   expandPeek: () => ipcRenderer.send('peek:expand'),
   setOverlayOpen: (open: boolean) => ipcRenderer.send('ui:overlayOpen', open),
@@ -155,6 +160,12 @@ const api = {
   },
   onBloatWarning: (cb: (warn: BloatWarning) => void) => {
     ipcRenderer.on('browser:bloat-warning', (_e, warn: BloatWarning) => cb(warn))
+  },
+  onFindResult: (cb: (res: { activeMatchOrdinal: number; matches: number }) => void) => {
+    ipcRenderer.on('browser:find-result', (_e, res: { activeMatchOrdinal: number; matches: number }) => cb(res))
+  },
+  onTargetUrl: (cb: (url: string) => void) => {
+    ipcRenderer.on('browser:target-url', (_e, url: string) => cb(url))
   },
   onShortcut: (channel: string, cb: (payload?: unknown) => void) => {
     ipcRenderer.on(channel, (_e, payload?: unknown) => cb(payload))

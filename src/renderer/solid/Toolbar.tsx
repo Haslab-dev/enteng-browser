@@ -2,10 +2,193 @@ import { createEffect, createRoot, createSignal, For, Show } from 'solid-js'
 import { render as solidRender } from 'solid-js/web'
 import type { TabState } from '../../shared/types'
 import { activeHostname, startAreaScreenshot, toggleBoostsPopover } from './Capture'
+import { toggleReaderMode } from './Overlays'
 import { tablerIcon } from '../icons'
 import { $, showToast, syncOverlays, ui } from '../state'
 import { Icon } from './Icon'
 import { activeTab, appState } from './store'
+
+const [moreMenuOpen, setMoreMenuOpen] = createSignal(false)
+
+export function closeMoreMenu (): void {
+  if (!ui.moreMenuOpen && !moreMenuOpen()) return
+  ui.moreMenuOpen = false
+  setMoreMenuOpen(false)
+  document.getElementById('btn-more-menu')?.setAttribute('aria-expanded', 'false')
+  syncOverlays()
+}
+
+function toggleMoreMenu (): void {
+  if (ui.moreMenuOpen) {
+    closeMoreMenu()
+    return
+  }
+  ui.moreMenuOpen = true
+  setMoreMenuOpen(true)
+  document.getElementById('btn-more-menu')?.setAttribute('aria-expanded', 'true')
+  syncOverlays()
+}
+
+function MoreMenuPopover (props: { hostEl: HTMLElement }) {
+  createEffect(() => {
+    props.hostEl.classList.toggle('hidden', !moreMenuOpen())
+  })
+
+  const tab = () => activeTab()
+  const host = () => activeHostname()
+  const boostActive = () => {
+    const h = host()
+    const b = h ? appState()?.siteBoosts?.[h] : undefined
+    return Boolean(b?.darkFilter || b?.css?.trim())
+  }
+
+  return (
+    <>
+      <div class="more-menu-label">Page Tools</div>
+      <button
+        id="btn-reader"
+        role="menuitem"
+        class={`more-menu-item${ui.readerOpen && tab() ? ' active' : ''}`}
+        disabled={!tab()}
+        onClick={() => {
+          closeMoreMenu()
+          void toggleReaderMode()
+        }}
+      >
+        <Icon name="book" size={14} />
+        <span class="more-menu-item-text">Reader Mode</span>
+        <span class="more-menu-kbd">⌘⌥R</span>
+      </button>
+      <button
+        id="btn-boost"
+        role="menuitem"
+        class={`more-menu-item${boostActive() ? ' active' : ''}`}
+        disabled={!host()}
+        onClick={() => {
+          closeMoreMenu()
+          toggleBoostsPopover()
+        }}
+      >
+        <Icon name="palette" size={14} />
+        <span class="more-menu-item-text">Page Boosts (Dark / CSS)</span>
+      </button>
+      <button
+        id="btn-screenshot"
+        role="menuitem"
+        class="more-menu-item"
+        disabled={!tab()}
+        onClick={() => {
+          closeMoreMenu()
+          startAreaScreenshot()
+        }}
+      >
+        <Icon name="camera" size={14} />
+        <span class="more-menu-item-text">Area Screenshot</span>
+        <span class="more-menu-kbd">⌘⇧X</span>
+      </button>
+      <button
+        id="btn-mute"
+        role="menuitem"
+        class="more-menu-item"
+        disabled={!tab()}
+        onClick={() => {
+          closeMoreMenu()
+          window.enteng.toggleMute()
+        }}
+      >
+        <Icon name={tab()?.muted ? 'volume-off' : 'volume'} size={14} />
+        <span class="more-menu-item-text">{tab()?.muted ? 'Unmute Tab' : 'Mute Tab'}</span>
+      </button>
+
+      <div class="more-menu-sep" />
+      <div class="more-menu-label">Save & Organize</div>
+      <button
+        id="btn-pin-fav"
+        role="menuitem"
+        class="more-menu-item"
+        disabled={!tab()}
+        onClick={() => {
+          closeMoreMenu()
+          window.enteng.pinActiveToFavorites()
+          showToast('Pinned to Favorites')
+        }}
+      >
+        <Icon name="star" size={14} />
+        <span class="more-menu-item-text">Pin to Favorites</span>
+      </button>
+      <button
+        id="btn-bookmark"
+        role="menuitem"
+        class="more-menu-item"
+        disabled={!tab()}
+        onClick={() => {
+          closeMoreMenu()
+          window.enteng.bookmarkActive()
+          showToast('Bookmarked to folder')
+        }}
+      >
+        <Icon name="bookmark" size={14} />
+        <span class="more-menu-item-text">Bookmark to Folder</span>
+      </button>
+
+      <div class="more-menu-sep" />
+      <div class="more-menu-label">Developer</div>
+      <button
+        id="btn-devtools"
+        role="menuitem"
+        class="more-menu-item"
+        disabled={!tab()}
+        onClick={() => {
+          closeMoreMenu()
+          window.enteng.toggleDevTools()
+        }}
+      >
+        <Icon name="terminal-2" size={14} />
+        <span class="more-menu-item-text">Toggle DevTools</span>
+        <span class="more-menu-kbd">⌘⌥I</span>
+      </button>
+      <button
+        role="menuitem"
+        class="more-menu-item"
+        disabled={!tab()}
+        onClick={() => {
+          closeMoreMenu()
+          window.enteng.hardReload()
+        }}
+      >
+        <Icon name="refresh" size={14} />
+        <span class="more-menu-item-text">Hard Reload (Bypass Cache)</span>
+        <span class="more-menu-kbd">⌘⇧R</span>
+      </button>
+      <button
+        role="menuitem"
+        class="more-menu-item"
+        disabled={!tab()}
+        onClick={() => {
+          closeMoreMenu()
+          window.enteng.viewSource()
+        }}
+      >
+        <Icon name="code" size={14} />
+        <span class="more-menu-item-text">View Page Source</span>
+        <span class="more-menu-kbd">⌘U</span>
+      </button>
+      <button
+        role="menuitem"
+        class="more-menu-item"
+        disabled={!host()}
+        onClick={async () => {
+          closeMoreMenu()
+          const ok = await window.enteng.clearOriginData()
+          showToast(ok ? `Cleared site data for ${host()}` : 'Could not clear site data')
+        }}
+      >
+        <Icon name="trash" size={14} />
+        <span class="more-menu-item-text">Clear Site Data</span>
+      </button>
+    </>
+  )
+}
 
 const [sslPopoverState, setSslPopoverState] = createSignal<{
   left: number
@@ -111,6 +294,18 @@ function SslPopover (props: { hostEl: HTMLElement }) {
               </For>
             </Show>
           </div>
+          <div style={{ 'border-top': '1px solid var(--border)', 'margin-top': '8px', 'padding-top': '8px', display: 'flex', 'justify-content': 'flex-end' }}>
+            <button
+              class="pill-btn danger"
+              onClick={async () => {
+                closeSslPopover()
+                const ok = await window.enteng.clearOriginData()
+                showToast(ok ? `Cleared site data for ${st().host}` : 'Could not clear site data')
+              }}
+            >
+              Clear Site Data
+            </button>
+          </div>
         </>
       )}
     </Show>
@@ -196,15 +391,11 @@ export function mountToolbarSolid (): void {
   const btnBackEl = $<HTMLButtonElement>('btn-back')
   const btnForwardEl = $<HTMLButtonElement>('btn-forward')
   const btnReloadEl = $<HTMLButtonElement>('btn-reload')
+  const btnZoomPillEl = $<HTMLButtonElement>('btn-zoom-pill')
   const btnAdblockPillEl = $<HTMLButtonElement>('btn-adblock-pill')
-  const btnPinFavEl = $<HTMLButtonElement>('btn-pin-fav')
-  const btnReaderEl = $<HTMLButtonElement>('btn-reader')
-  const btnBoostEl = $<HTMLButtonElement>('btn-boost')
-  const btnScreenshotEl = $<HTMLButtonElement>('btn-screenshot')
-  const btnBookmarkEl = $<HTMLButtonElement>('btn-bookmark')
   const btnCopyUrlEl = $<HTMLButtonElement>('btn-copy-url')
-  const btnMuteEl = $<HTMLButtonElement>('btn-mute')
-  const btnDevToolsEl = $<HTMLButtonElement>('btn-devtools')
+  const btnMoreMenuEl = $<HTMLButtonElement>('btn-more-menu')
+  const moreMenuPopoverEl = $<HTMLElement>('more-menu-popover')
 
   const addrSecBtnEl = $<HTMLButtonElement>('addr-sec-btn')
   const sslPopoverEl = $<HTMLElement>('ssl-popover')
@@ -245,6 +436,9 @@ export function mountToolbarSolid (): void {
   sslPopoverEl.innerHTML = ''
   solidRender(() => <SslPopover hostEl={sslPopoverEl} />, sslPopoverEl)
 
+  moreMenuPopoverEl.innerHTML = ''
+  solidRender(() => <MoreMenuPopover hostEl={moreMenuPopoverEl} />, moreMenuPopoverEl)
+
   createRoot(() => {
     createEffect(() => {
       const s = appState()
@@ -264,19 +458,10 @@ export function mountToolbarSolid (): void {
       btnForwardEl.disabled = !tab || !tab.canGoForward
       btnReloadEl.disabled = !tab
       setIcon(btnReloadEl, tab?.loading ? 'x' : 'refresh', 14)
-      btnPinFavEl.disabled = !tab
-      btnReaderEl.disabled = !tab
-      btnReaderEl.classList.toggle('active', ui.readerOpen && Boolean(tab))
-      const host = activeHostname()
-      const boost = host ? s.siteBoosts?.[host] : undefined
-      btnBoostEl.disabled = !host
-      btnBoostEl.classList.toggle('active', Boolean(boost?.darkFilter || boost?.css?.trim()))
-      btnScreenshotEl.disabled = !tab
-      btnBookmarkEl.disabled = !tab
       btnCopyUrlEl.disabled = !tab
-      btnMuteEl.disabled = !tab
-      setIcon(btnMuteEl, tab?.muted ? 'volume-off' : 'volume', 15)
-      btnDevToolsEl.disabled = !tab
+      const zoomPct = tab?.zoomPercent ?? 100
+      btnZoomPillEl.classList.toggle('hidden', !tab || zoomPct === 100)
+      btnZoomPillEl.textContent = `${zoomPct}%`
       btnAdblockPillEl.classList.toggle('active', s.settings.adblockEnabled)
       btnAdblockPillEl.title = s.settings.adblockEnabled ? 'Adblocker Active (Click to toggle)' : 'Adblocker Paused'
       updateAddressDisplay(addrHostEl, addrSepEl, addrTitleEl, addrFormEl, addrInputEl, tab)
@@ -316,23 +501,13 @@ export function mountToolbarSolid (): void {
   })
 
   addrSecBtnEl.onclick = () => (ui.sslPopoverOpen ? closeSslPopover() : openSslPopover())
-  btnBoostEl.onclick = () => toggleBoostsPopover()
-  btnScreenshotEl.onclick = () => startAreaScreenshot()
+  btnZoomPillEl.onclick = () => window.enteng.resetZoom()
   btnAdblockPillEl.onclick = () => window.enteng.toggleAdblock()
   btnBackEl.onclick = () => window.enteng.back()
   btnForwardEl.onclick = () => window.enteng.forward()
   btnReloadEl.onclick = () => window.enteng.reload()
-  btnPinFavEl.onclick = () => {
-    window.enteng.pinActiveToFavorites()
-    showToast('Pinned to Favorites')
-  }
-  btnBookmarkEl.onclick = () => {
-    window.enteng.bookmarkActive()
-    showToast('Bookmarked to folder')
-  }
   btnCopyUrlEl.onclick = () => window.enteng.copyURL()
-  btnMuteEl.onclick = () => window.enteng.toggleMute()
-  btnDevToolsEl.onclick = () => window.enteng.toggleDevTools()
+  btnMoreMenuEl.onclick = () => toggleMoreMenu()
 
   slSidebarBtn.onclick = () => window.enteng.toggleSidebar()
   slBackBtn.onclick = () => window.enteng.back(appState()?.activeTabId || undefined)

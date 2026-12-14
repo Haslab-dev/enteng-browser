@@ -3,6 +3,7 @@ import { render as solidRender } from 'solid-js/web'
 import type { ShortcutItem } from '../../shared/types'
 import { closeHistoryView } from './Overlays'
 import { displayHostFromUrl, faviconForURL, showToast, syncOverlays, ui } from '../state'
+import { activateOnKey } from './a11y'
 import { Icon } from './Icon'
 import { appState } from './store'
 
@@ -242,6 +243,10 @@ function TopbarTabsRow () {
             closeHistoryView()
             window.enteng.selectTab(tab.id)
           }}
+          onKeyDown={activateOnKey(() => {
+            closeHistoryView()
+            window.enteng.selectTab(tab.id)
+          })}
         >
           <Show when={tab.favicon && !tab.sleeping} fallback={<span class="tab-dot" />}>
             <img class="tab-favicon" src={tab.favicon} alt="" />
@@ -249,6 +254,7 @@ function TopbarTabsRow () {
           <span class="tab-title">{tab.title || tab.url}</span>
           <button
             class="tb-pill-close"
+            aria-label={`Close ${tab.title || tab.url}`}
             onClick={(e) => {
               e.stopPropagation()
               window.enteng.closeTab(tab.id)

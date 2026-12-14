@@ -606,6 +606,22 @@ function registerBookmarkSpaceAndTabIPC (services: SharedServices, resolveBm: Re
     services.sessionMgr.getSessionForPartition(sp.partition)
     bm.switchSpace(id)
   })
+  ipcMain.on('browser:deleteSpace', (e, spaceId: string) => {
+    if (services.shared.spaces.length <= 1) return
+    const idx = services.shared.spaces.findIndex((sp) => sp.id === spaceId)
+    if (idx === -1) return
+    services.shared.spaces.splice(idx, 1)
+    const fallback = services.shared.spaces[0]
+    for (const w of services.windows.values()) {
+      if (!w.isPrivate && w.activeSpaceId === spaceId && fallback) {
+        w.switchSpace(fallback.id)
+      }
+    }
+    const bm = resolveBm(e.sender.id)
+    services.saveSharedState(bm)
+    bm?.emitStatePublic()
+    services.broadcastShared(bm?.windowId)
+  })
   ipcMain.on('browser:setSpaceAccent', (e, spaceId: string, accent: string) => {
     const bm = resolveBm(e.sender.id)
     const sp = services.shared.spaces.find((s) => s.id === spaceId)
@@ -775,6 +791,40 @@ function registerWebContentsIPC (services: SharedServices, resolveBm: ResolveBm)
     const bm = resolveBm(e.sender.id)
     const view = bm?.activeTabId ? bm.views.get(bm.activeTabId) : undefined
     if (view) view.webContents.stopFindInPage('clearSelection')
+  })
+  ipcMain.on('tab:resetZoom', (e) => resolveBm(e.sender.id)?.adjustZoom(0, true))
+  ipcMain.on('tab:hardReload', (e) => {
+    const bm = resolveBm(e.sender.id)
+    const view = bm?.activeTabId ? bm.views.get(bm.activeTabId) : undefined
+    if (view && !view.webContents.isDestroyed()) view.webContents.reloadIgnoringCache()
+  })
+  ipcMain.on('tab:viewSource', (e) => {
+    const bm = resolveBm(e.sender.id)
+    const view = bm?.activeTabId ? bm.views.get(bm.activeTabId) : undefined
+    if (bm && view && !view.webContents.isDestroyed()) {
+      const u = view.webContents.getURL()
+      if (u && !u.startsWith('view-source:')) bm.openTab(`view-source:${u}`, true)
+    }
+  })
+  ipcMain.handle('tab:clearOriginData', async (e) => {
+    const bm = resolveBm(e.sender.id)
+    const tab = bm?.tabs.find((t) => t.id === bm.activeTabId)
+    if (!bm || !tab?.url) return false
+    try {
+      const origin = new URL(tab.url).origin
+      const space = services.shared.spaces.find((s) => s.id === bm.activeSpaceId) || services.shared.spaces[0]
+      if (!space) return false
+      const sess = services.sessionMgr.getSessionForPartition(space.partition)
+      await sess.clearStorageData({
+        origin,
+        storages: ['cookies', 'localstorage', 'indexdb', 'serviceworkers', 'cachestorage']
+      })
+      const view = bm.views.get(tab.id)
+      if (view && !view.webContents.isDestroyed()) view.webContents.reloadIgnoringCache()
+      return true
+    } catch {
+      return false
+    }
   })
   ipcMain.on('tab:peek', (e, url: string) => resolveBm(e.sender.id)?.openPeek(url))
   ipcMain.on('tab:littleEnteng', (e, url: string) => {

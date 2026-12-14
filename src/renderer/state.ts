@@ -98,6 +98,7 @@ declare global {
       togglePinTab: (tabId: string) => void
       pinActiveToFavorites: () => void
       createSpace: (name: string) => void
+      deleteSpace: (spaceId: string) => void
       createFolder: (name: string) => void
       navigate: (input: string, tabId?: string) => void
       switchSpace: (spaceId: string) => void
@@ -126,6 +127,10 @@ declare global {
       saveScreenshotPng: () => Promise<string | null>
       findInPage: (query: string, forward: boolean) => void
       stopFindInPage: () => void
+      resetZoom: () => void
+      hardReload: () => void
+      viewSource: () => void
+      clearOriginData: () => Promise<boolean>
       closePeek: () => void
       expandPeek: () => void
       setOverlayOpen: (open: boolean) => void
@@ -140,6 +145,8 @@ declare global {
       onMemory: (cb: (mem: MemoryStats) => void) => void
       onDownloadProgress: (cb: (dl: DownloadStatus) => void) => void
       onBloatWarning: (cb: (warn: BloatWarning) => void) => void
+      onFindResult: (cb: (res: { activeMatchOrdinal: number; matches: number }) => void) => void
+      onTargetUrl: (cb: (url: string) => void) => void
       onShortcut: (channel: string, cb: (payload?: unknown) => void) => void
     }
   }
@@ -166,7 +173,9 @@ export const ui = {
   readerTabId: null as string | null,
   spacePopoverOpen: false,
   favPreviewOpen: false,
+  folderPeekOpen: false,
   sslPopoverOpen: false,
+  moreMenuOpen: false,
   downloadsDrawerOpen: false,
   bloatToastOpen: false,
   boostsPopoverOpen: false,
@@ -207,7 +216,9 @@ export function syncOverlays (): void {
     ui.readerOpen ||
     ui.spacePopoverOpen ||
     ui.favPreviewOpen ||
+    ui.folderPeekOpen ||
     ui.sslPopoverOpen ||
+    ui.moreMenuOpen ||
     ui.downloadsDrawerOpen ||
     ui.boostsPopoverOpen ||
     ui.screenshotOpen ||

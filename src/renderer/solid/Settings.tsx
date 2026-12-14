@@ -4,9 +4,10 @@ import type { ImportSourceInfo, VaultListItem } from '../../shared/types'
 import { tablerIcon } from '../icons'
 import { $, faviconForURL, generateStrongPassword, showToast, syncOverlays, ui } from '../state'
 import type { SettingsTabKey } from '../state'
+import { trapFocusInModal } from './a11y'
 import { hideFavPreviewImmediate } from './Favorites'
 import { Icon } from './Icon'
-import { closeSidebarPeekImmediate, closeSpacePopover } from './Sidebar'
+import { closeSidebarPeekImmediate, closeSpacePopover, hideFolderPeekImmediate } from './Sidebar'
 import { appState } from './store'
 
 const SPACE_ACCENTS: Array<{ label: string; hex: string }> = [
@@ -30,15 +31,19 @@ let activeVaultEditId: string | null = null
 let cbdScope: 'current' | 'all' = 'current'
 let cbdRange: '1h' | '24h' | 'all' = 'all'
 let lastPromptedOrigin = ''
+let releaseSettingsTrap: (() => void) | null = null
 
 export async function openSettingsModal (tab: SettingsTabKey = 'general', onBeforeOpen?: () => void): Promise<void> {
   onBeforeOpen?.()
   closeSidebarPeekImmediate()
   closeSpacePopover()
   hideFavPreviewImmediate()
+  hideFolderPeekImmediate()
   ui.settingsOpen = true
   setSettingsOpen(true)
   switchSettingsTab(tab, true)
+  releaseSettingsTrap?.()
+  releaseSettingsTrap = trapFocusInModal($<HTMLElement>('settings-overlay'))
   syncOverlays()
   const sources = await window.enteng.detectImportSources()
   setImportSources(sources)
@@ -47,6 +52,8 @@ export async function openSettingsModal (tab: SettingsTabKey = 'general', onBefo
 export function closeSettingsModal (): void {
   ui.settingsOpen = false
   setSettingsOpen(false)
+  releaseSettingsTrap?.()
+  releaseSettingsTrap = null
   syncOverlays()
 }
 
@@ -245,6 +252,17 @@ function SpacesManageList () {
               >
                 {isActive() ? 'Active' : 'Switch'}
               </button>
+              <Show when={!appState()?.isPrivate && (appState()?.spaces.length ?? 0) > 1}>
+                <button
+                  class="pill-btn danger"
+                  onClick={() => {
+                    window.enteng.deleteSpace(sp.id)
+                    showToast(`Removed ${sp.name} Space`)
+                  }}
+                >
+                  Remove
+                </button>
+              </Show>
             </div>
           </div>
         )
@@ -342,6 +360,7 @@ export function mountSettingsSolid (onBeforeOpen: () => void): void {
   const spacesManageListEl = $<HTMLElement>('spaces-manage-list')
   const routingRulesListEl = $<HTMLElement>('routing-rules-list')
   const newRuleSpaceEl = $<HTMLSelectElement>('new-rule-space')
+  const newWinSpaceEl = $<HTMLSelectElement>('set-new-win-space')
   const setPermissionsListEl = $<HTMLElement>('set-permissions-list')
   const importSourcesEl = $<HTMLElement>('import-sources')
   const importStatusEl = $<HTMLElement>('import-status')
@@ -394,6 +413,19 @@ export function mountSettingsSolid (onBeforeOpen: () => void): void {
       </For>
     ),
     newRuleSpaceEl
+  )
+
+  newWinSpaceEl.innerHTML = ''
+  solidRender(
+    () => (
+      <>
+        <option value="">Last Active Space</option>
+        <For each={appState()?.spaces ?? []}>
+          {(sp) => <option value={sp.id}>{sp.name}</option>}
+        </For>
+      </>
+    ),
+    newWinSpaceEl
   )
 
   createRoot(() => {
@@ -455,6 +487,7 @@ export function mountSettingsSolid (onBeforeOpen: () => void): void {
       const littleOn = s.settings.openExternalInLittleEnteng !== false
       setLittleEntengBtn.classList.toggle('on', littleOn)
       setLittleEntengBtn.setAttribute('aria-checked', String(littleOn))
+      newWinSpaceEl.value = s.settings.newWindowSpaceId || ''
 
       const isDefault = Boolean(s.isDefaultBrowser)
       setDefaultBrowserStatusEl.textContent = isDefault
@@ -469,7 +502,7 @@ export function mountSettingsSolid (onBeforeOpen: () => void): void {
       document.querySelectorAll('#set-autosleep-group .seg-btn').forEach((btn) => {
         btn.classList.toggle('active', Number(btn.getAttribute('data-mins')) === s.settings.autoSleepMinutes)
       })
-      const activeCap = s.settings.maxActiveTabs ?? 5
+      const activeCap = s.settings.maxActiveTabs ?? 3
       document.querySelectorAll('#set-maxactive-group .seg-btn').forEach((btn) => {
         btn.classList.toggle('active', Number(btn.getAttribute('data-cap')) === activeCap)
       })
@@ -554,6 +587,10 @@ export function mountSettingsSolid (onBeforeOpen: () => void): void {
   setAutopipBtn.onclick = () => window.enteng.updateSettings({ autoPipEnabled: !(appState()?.settings.autoPipEnabled !== false) })
   setLittleEntengBtn.onclick = () =>
     window.enteng.updateSettings({ openExternalInLittleEnteng: !(appState()?.settings.openExternalInLittleEnteng !== false) })
+  newWinSpaceEl.onchange = () => {
+    window.enteng.updateSettings({ newWindowSpaceId: newWinSpaceEl.value || undefined })
+    showToast('Default new window Space updated')
+  }
   btnSetDefaultBrowserEl.onclick = async () => {
     const ok = await window.enteng.setDefaultBrowser()
     showToast(ok ? 'Enteng set as default browser' : 'Could not register default handler (requires packaged macOS app)')

@@ -49,6 +49,7 @@ export interface TabState {
   crashed?: boolean
   /** CR-2026.12-PLATFORM-01 WS-02: renderer is alive but not responding */
   unresponsive?: boolean
+  zoomPercent?: number
 }
 
 export interface HistoryEntry {
@@ -74,6 +75,7 @@ export interface BrowserSettings {
   bloatThresholdMB?: number
   /** CR-2026.12-PLATFORM-01 WS-01: 'system' follows macOS appearance */
   themeMode?: 'system' | 'light' | 'dark'
+  newWindowSpaceId?: string
 }
 
 export interface UrlRoutingRule {

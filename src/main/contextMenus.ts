@@ -56,7 +56,13 @@ export function attachPageContextMenu (bm: BrowserWindowController, wc: WebConte
       { label: 'Back', enabled: wc.navigationHistory.canGoBack(), click: () => wc.navigationHistory.goBack() },
       { label: 'Forward', enabled: wc.navigationHistory.canGoForward(), click: () => wc.navigationHistory.goForward() },
       { label: 'Reload', click: () => wc.reload() },
+      { label: 'Hard Reload (Bypass Cache)', click: () => wc.reloadIgnoringCache() },
       { type: 'separator' },
+      {
+        label: 'View Page Source',
+        enabled: !wc.getURL().startsWith('view-source:'),
+        click: () => bm.openTab(`view-source:${wc.getURL()}`, true)
+      },
       { label: 'Inspect Element', click: () => wc.inspectElement(params.x, params.y) }
     )
 

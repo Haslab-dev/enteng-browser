@@ -2,8 +2,20 @@ import { createEffect, createRoot, createSignal, For, Show } from 'solid-js'
 import { render as solidRender } from 'solid-js/web'
 import type { DownloadStatus, HistoryEntry, ReaderArticle } from '../../shared/types'
 import { $, displayHostFromUrl, faviconForURL, formatBytes, showToast, syncOverlays, ui } from '../state'
+import { activateOnKey } from './a11y'
 import { Icon } from './Icon'
 import { appState } from './store'
+
+const [findMatchText, setFindMatchText] = createSignal('')
+
+export function updateFindResult (res: { activeMatchOrdinal: number; matches: number }): void {
+  const q = $<HTMLInputElement>('find-input').value.trim()
+  if (!q) {
+    setFindMatchText('')
+    return
+  }
+  setFindMatchText(res.matches > 0 ? `${res.activeMatchOrdinal}/${res.matches}` : '0/0')
+}
 
 const [readerArticle, setReaderArticle] = createSignal<ReaderArticle | null>(null)
 const [readerTheme, setReaderTheme] = createSignal<'dark' | 'sepia' | 'light'>(
@@ -31,6 +43,7 @@ export function openFindBar (): void {
 
 export function closeFindBar (): void {
   ui.findBarOpen = false
+  setFindMatchText('')
   $<HTMLElement>('find-bar').classList.add('hidden')
   window.enteng.stopFindInPage()
   syncOverlays()
@@ -99,7 +112,7 @@ export function closeReaderMode (): void {
   ui.readerOpen = false
   ui.readerTabId = null
   $<HTMLElement>('reader-overlay').classList.add('hidden')
-  $<HTMLButtonElement>('btn-reader').classList.remove('active')
+  document.getElementById('btn-reader')?.classList.remove('active')
   $<HTMLElement>('empty-view').classList.toggle('hidden', Boolean(appState()?.activeTabId) || ui.historyOpen)
   syncOverlays()
 }
@@ -128,7 +141,7 @@ export async function toggleReaderMode (onBeforeOpen?: () => void): Promise<void
   ui.readerTabId = activeTabId
   $<HTMLElement>('empty-view').classList.add('hidden')
   $<HTMLElement>('reader-overlay').classList.remove('hidden')
-  $<HTMLButtonElement>('btn-reader').classList.add('active')
+  document.getElementById('btn-reader')?.classList.add('active')
   syncOverlays()
 }
 
@@ -160,11 +173,17 @@ function HistoryRow (props: { item: HistoryEntry; showVisits: boolean }) {
 
   return (
     <div
+      role="button"
+      tabIndex={0}
       class="history-row"
       onClick={() => {
         closeHistoryView()
         window.enteng.openTab(props.item.url)
       }}
+      onKeyDown={activateOnKey(() => {
+        closeHistoryView()
+        window.enteng.openTab(props.item.url)
+      })}
     >
       <span class="history-time">{timeText()}</span>
       <Show when={iconUrl()} fallback={<Icon name="globe" size={14} />}>
@@ -373,6 +392,13 @@ export function mountOverlaysSolid (onBeforeReaderOpen: () => void, onBeforeHist
     })
 
     createEffect(() => {
+      const countEl = $<HTMLElement>('find-count')
+      const txt = findMatchText()
+      countEl.textContent = txt
+      countEl.classList.toggle('hidden', !txt)
+    })
+
+    createEffect(() => {
       const label = btnClearHistoryEl.querySelector('span:last-child')
       if (label) {
         label.textContent = clearHistoryConfirm() ? 'Click again to clear all' : 'Clear browsing data'
@@ -380,7 +406,10 @@ export function mountOverlaysSolid (onBeforeReaderOpen: () => void, onBeforeHist
     })
   })
 
-  findInputEl.oninput = () => window.enteng.findInPage(findInputEl.value, true)
+  findInputEl.oninput = () => {
+    if (!findInputEl.value.trim()) setFindMatchText('')
+    window.enteng.findInPage(findInputEl.value, true)
+  }
   findInputEl.onkeydown = (e) => {
     if (e.key === 'Escape') closeFindBar()
     else if (e.key === 'Enter') window.enteng.findInPage(findInputEl.value, !e.shiftKey)
@@ -389,7 +418,8 @@ export function mountOverlaysSolid (onBeforeReaderOpen: () => void, onBeforeHist
   $('find-prev').onclick = () => window.enteng.findInPage(findInputEl.value, false)
   $('find-close').onclick = () => closeFindBar()
 
-  $('btn-reader').onclick = () => void toggleReaderMode(onBeforeReaderOpen)
+  const readerBtn = document.getElementById('btn-reader')
+  if (readerBtn) readerBtn.onclick = () => void toggleReaderMode(onBeforeReaderOpen)
   $('reader-close').onclick = () => closeReaderMode()
   document.querySelectorAll('#reader-theme-group .seg-btn').forEach((btn) => {
     btn.addEventListener('click', () => {

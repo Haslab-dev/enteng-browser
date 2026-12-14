@@ -1,4 +1,4 @@
-import { createEffect, createSignal } from 'solid-js'
+import { createEffect, createRoot, createSignal } from 'solid-js'
 import { $, showToast, syncOverlays, ui } from '../state'
 import { activeTab, appState } from './store'
 
@@ -50,8 +50,12 @@ export function toggleBoostsPopover (): void {
   boostDarkSwitchEl.setAttribute('aria-checked', String(darkOn))
   boostCssInputEl.value = rule.css || ''
 
-  const anchor = $('btn-boost').getBoundingClientRect()
-  boostsPopoverEl.style.left = `${Math.max(12, Math.min(anchor.right - 310, window.innerWidth - 322))}px`
+  const btnBoost = document.getElementById('btn-boost')
+  const btnMore = document.getElementById('btn-more-menu')
+  const boostRect = btnBoost?.getBoundingClientRect()
+  const anchor = boostRect && boostRect.width > 0 ? boostRect : btnMore?.getBoundingClientRect()
+  const rightEdge = anchor ? anchor.right : window.innerWidth - 12
+  boostsPopoverEl.style.left = `${Math.max(12, Math.min(rightEdge - 310, window.innerWidth - 322))}px`
   ui.boostsPopoverOpen = true
   setBoostsOpen(true)
   syncOverlays()
@@ -124,9 +128,11 @@ export function mountCaptureSolid (): void {
   const screenshotMetaEl = $<HTMLElement>('screenshot-meta')
 
   // Reactively toggle visibility of capture overlays
-  createEffect(() => boostsPopoverEl.classList.toggle('hidden', !boostsOpen()))
-  createEffect(() => screenshotOverlayEl.classList.toggle('hidden', !screenshotOpen()))
-  createEffect(() => screenshotToastEl.classList.toggle('hidden', !screenshotToastOpen()))
+  createRoot(() => {
+    createEffect(() => boostsPopoverEl.classList.toggle('hidden', !boostsOpen()))
+    createEffect(() => screenshotOverlayEl.classList.toggle('hidden', !screenshotOpen()))
+    createEffect(() => screenshotToastEl.classList.toggle('hidden', !screenshotToastOpen()))
+  })
 
   boostDarkSwitchEl.onclick = () => {
     const next = !boostDarkSwitchEl.classList.contains('on')

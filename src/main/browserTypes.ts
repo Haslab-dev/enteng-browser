@@ -124,6 +124,7 @@ export interface BrowserWindowController {
   saveLastScreenshotPng(): Promise<string | null>
   extractReaderFromActiveTab(): Promise<ReaderArticle | null>
   setOverlayOpen(open: boolean): void
+  adjustZoom(delta: number, reset?: boolean): void
   setScratchpadSplit(open: boolean): void
   saveWorkspacePreset(name: string): WorkspacePreset | null
   loadWorkspacePreset(presetId: string): boolean

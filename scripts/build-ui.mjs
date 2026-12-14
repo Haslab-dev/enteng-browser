@@ -27,6 +27,7 @@ const out = await Bun.build({
   entrypoints: ['src/renderer/app.ts', 'src/renderer/little.ts'],
   outdir: 'dist/renderer',
   target: 'browser',
+  format: 'iife',
   conditions: ['browser'],
   plugins: [solidPlugin]
 })

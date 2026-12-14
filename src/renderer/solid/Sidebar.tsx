@@ -5,13 +5,62 @@ import { closeHistoryView } from './Overlays'
 import { applySidebarWidth } from '../features/sidebarResize'
 import { openSavePresetModal } from './WorkspaceExtra'
 import { $, faviconForURL, showToast, syncOverlays, ui } from '../state'
+import { activateOnKey } from './a11y'
 import { hideFavPreviewImmediate, mountFavoritesSolid } from './Favorites'
 import { Icon } from './Icon'
+import { openSettingsModal } from './Settings'
 import { appState } from './store'
 
 const [renamingFolderId, setRenamingFolderId] = createSignal<string | null>(null)
 const [spacePopoverPos, setSpacePopoverPos] = createSignal<{ left: number; top: number } | null>(null)
 const [sidebarPeeking, setSidebarPeeking] = createSignal(false)
+const [folderPeekState, setFolderPeekState] = createSignal<{
+  folderId: string
+  left: number
+  top: number
+} | null>(null)
+
+let folderPeekShowTimer: ReturnType<typeof setTimeout> | null = null
+let folderPeekHideTimer: ReturnType<typeof setTimeout> | null = null
+
+export function hideFolderPeekImmediate (): void {
+  if (folderPeekShowTimer) clearTimeout(folderPeekShowTimer)
+  if (folderPeekHideTimer) clearTimeout(folderPeekHideTimer)
+  folderPeekShowTimer = null
+  folderPeekHideTimer = null
+  if (!ui.folderPeekOpen && !folderPeekState()) return
+  ui.folderPeekOpen = false
+  setFolderPeekState(null)
+  syncOverlays()
+}
+
+function scheduleHideFolderPeek (): void {
+  if (folderPeekShowTimer) clearTimeout(folderPeekShowTimer)
+  if (folderPeekHideTimer) clearTimeout(folderPeekHideTimer)
+  folderPeekHideTimer = setTimeout(() => {
+    ui.folderPeekOpen = false
+    setFolderPeekState(null)
+    syncOverlays()
+  }, 200)
+}
+
+function scheduleShowFolderPeek (folder: BookmarkFolder, anchorEl: HTMLElement): void {
+  if (folder.expanded) return
+  if (folderPeekHideTimer) clearTimeout(folderPeekHideTimer)
+  if (folderPeekShowTimer) clearTimeout(folderPeekShowTimer)
+  folderPeekShowTimer = setTimeout(() => {
+    if (ui.commandBarOpen || ui.settingsOpen || ui.spacePopoverOpen || ui.draggingTabId || ui.draggingBookmark) return
+    const sbRect = $('sidebar').getBoundingClientRect()
+    const rect = anchorEl.getBoundingClientRect()
+    ui.folderPeekOpen = true
+    setFolderPeekState({
+      folderId: folder.id,
+      left: Math.max(12, sbRect.right - 2),
+      top: Math.max(12, Math.min(rect.top - 4, window.innerHeight - 260))
+    })
+    syncOverlays()
+  }, 180)
+}
 
 export function triggerFolderRename (folderId: string): void {
   setRenamingFolderId(folderId)
@@ -49,6 +98,7 @@ export function closeSidebarPeekImmediate (): void {
   ui.sidebarPeeking = false
   setSidebarPeeking(false)
   hideFavPreviewImmediate()
+  hideFolderPeekImmediate()
   closeSpacePopover()
   syncOverlays()
 }
@@ -93,6 +143,7 @@ function TabAudioButton (props: { tab: TabState }) {
 function FolderGroup (props: { folder: BookmarkFolder }) {
   const [hdrDragOver, setHdrDragOver] = createSignal(false)
   let renameInputRef: HTMLInputElement | undefined
+  let hdrRef!: HTMLButtonElement
 
   const visibleItems = () => {
     const s = appState()
@@ -159,8 +210,14 @@ function FolderGroup (props: { folder: BookmarkFolder }) {
         }
       >
         <button
+          ref={hdrRef}
           class={`folder-hdr${hdrDragOver() ? ' drag-over' : ''}`}
-          onClick={() => window.enteng.toggleFolder(props.folder.id)}
+          onMouseEnter={() => scheduleShowFolderPeek(props.folder, hdrRef)}
+          onMouseLeave={() => scheduleHideFolderPeek()}
+          onClick={() => {
+            hideFolderPeekImmediate()
+            window.enteng.toggleFolder(props.folder.id)
+          }}
           onContextMenu={(e) => {
             e.preventDefault()
             e.stopPropagation()
@@ -220,6 +277,8 @@ function FolderGroup (props: { folder: BookmarkFolder }) {
           return (
             <div
               ref={rowRef}
+              role="button"
+              tabIndex={0}
               class={`bm-row${isBmActive() ? ' active' : ''}${dropPos() === 'before' ? ' drop-before' : ''}${dropPos() === 'after' ? ' drop-after' : ''}`}
               title={bm.url}
               draggable={true}
@@ -262,6 +321,10 @@ function FolderGroup (props: { folder: BookmarkFolder }) {
                 closeHistoryView()
                 window.enteng.openShortcut(bm.id, bm.url, bm.title)
               }}
+              onKeyDown={activateOnKey(() => {
+                closeHistoryView()
+                window.enteng.openShortcut(bm.id, bm.url, bm.title)
+              })}
               onContextMenu={(e) => {
                 e.preventDefault()
                 e.stopPropagation()
@@ -319,6 +382,8 @@ function TabsList (props: { splitDropzoneEl: HTMLElement }) {
         const isActive = () => tab.id === appState()?.activeTabId
         return (
           <div
+            role="button"
+            tabIndex={0}
             class={`tab-row${isActive() ? ' active' : ''}${isSplit() ? ' split' : ''}${tab.sleeping ? ' sleeping' : ''}${tab.loading ? ' loading' : ''}${tab.crashed ? ' crashed' : ''}`}
             draggable={true}
             onDragStart={() => {
@@ -348,6 +413,10 @@ function TabsList (props: { splitDropzoneEl: HTMLElement }) {
               closeHistoryView()
               window.enteng.selectTab(tab.id)
             }}
+            onKeyDown={activateOnKey(() => {
+              closeHistoryView()
+              window.enteng.selectTab(tab.id)
+            })}
             onContextMenu={(e) => {
               e.preventDefault()
               window.enteng.openSidebarContextMenu({ tabId: tab.id })
@@ -416,6 +485,75 @@ function TabsList (props: { splitDropzoneEl: HTMLElement }) {
   )
 }
 
+function FolderPeekPopover (props: { hostEl: HTMLElement }) {
+  createEffect(() => {
+    const st = folderPeekState()
+    if (!st) {
+      props.hostEl.classList.add('hidden')
+      return
+    }
+    props.hostEl.style.left = `${st.left}px`
+    props.hostEl.style.top = `${st.top}px`
+    props.hostEl.classList.remove('hidden')
+  })
+
+  props.hostEl.onmouseenter = () => {
+    if (folderPeekHideTimer) {
+      clearTimeout(folderPeekHideTimer)
+      folderPeekHideTimer = null
+    }
+  }
+  props.hostEl.onmouseleave = () => scheduleHideFolderPeek()
+
+  const folder = () => {
+    const st = folderPeekState()
+    const s = appState()
+    if (!st || !s) return undefined
+    return s.folders.find((f) => f.id === st.folderId)
+  }
+
+  return (
+    <Show when={folder()}>
+      {(fld) => (
+        <Show
+          when={fld().items.length > 0}
+          fallback={<div class="folder-peek-empty">No links in {fld().name}</div>}
+        >
+          <For each={fld().items}>
+            {(bm) => {
+              const iconUrl = () => bm.favicon || faviconForURL(bm.url)
+              const linkedTab = () => {
+                const s = appState()
+                return s?.tabs.find((t) => t.spaceId === s.activeSpaceId && t.sourceId === bm.id)
+              }
+              const isActive = () => {
+                const t = linkedTab()
+                return Boolean(t && t.id === appState()?.activeTabId)
+              }
+              return (
+                <button
+                  class={`bm-row${isActive() ? ' active' : ''}`}
+                  title={bm.url}
+                  onClick={() => {
+                    hideFolderPeekImmediate()
+                    closeHistoryView()
+                    window.enteng.openShortcut(bm.id, bm.url, bm.title)
+                  }}
+                >
+                  <Show when={iconUrl()} fallback={<Icon name="globe" size={14} />}>
+                    {(src) => <img class="tab-favicon" src={src()} alt="" />}
+                  </Show>
+                  <span class="tab-title">{bm.title}</span>
+                </button>
+              )
+            }}
+          </For>
+        </Show>
+      )}
+    </Show>
+  )
+}
+
 function SpacePopover (props: { hostEl: HTMLElement }) {
   createEffect(() => {
     const pos = spacePopoverPos()
@@ -437,7 +575,7 @@ function SpacePopover (props: { hostEl: HTMLElement }) {
   return (
     <>
       <For each={appState()?.spaces ?? []}>
-        {(sp) => (
+        {(sp, idx) => (
           <button
             class={`space-pop-item${sp.id === appState()?.activeSpaceId ? ' active' : ''}`}
             onClick={() => {
@@ -445,14 +583,40 @@ function SpacePopover (props: { hostEl: HTMLElement }) {
               window.enteng.switchSpace(sp.id)
             }}
           >
+            <span class="space-pop-check">
+              <Show when={sp.id === appState()?.activeSpaceId}>
+                <Icon name="check" size={13} />
+              </Show>
+            </span>
             <span class="dot" style={{ background: sp.accent }} />
             <span style={{ flex: '1' }}>{sp.name}</span>
-            <Show when={sp.id === appState()?.activeSpaceId}>
-              <Icon name="check" size={13} />
+            <Show when={idx() < 9}>
+              <span class="space-pop-kbd">⌃{idx() + 1}</span>
             </Show>
           </button>
         )}
       </For>
+      <button
+        class="space-pop-item"
+        onClick={() => {
+          closeSpacePopover()
+          void openSettingsModal('spaces').then(() => document.getElementById('new-space-input')?.focus())
+        }}
+      >
+        <span class="space-pop-check" />
+        <span>New Space...</span>
+      </button>
+      <div style={{ 'border-top': '1px solid var(--border)', margin: '4px 0', 'padding-top': '4px' }} />
+      <button
+        class="space-pop-item"
+        onClick={() => {
+          closeSpacePopover()
+          void openSettingsModal('spaces')
+        }}
+      >
+        <span class="space-pop-check" />
+        <span>Space Settings</span>
+      </button>
       <div style={{ 'border-top': '1px solid var(--border)', margin: '4px 0', 'padding-top': '4px' }} />
       <button
         class="space-pop-item"
@@ -531,6 +695,7 @@ export function mountSidebarSolid (openCommandBar: () => void): void {
   const miniPlayerMuteEl = $<HTMLButtonElement>('mini-player-mute')
   const favPreviewEl = $<HTMLElement>('fav-preview')
   const spacePopoverEl = $<HTMLElement>('space-popover')
+  const folderPeekEl = $<HTMLElement>('folder-peek-popover')
 
   foldersListEl.innerHTML = ''
   solidRender(() => <FoldersList />, foldersListEl)
@@ -540,6 +705,9 @@ export function mountSidebarSolid (openCommandBar: () => void): void {
 
   spacePopoverEl.innerHTML = ''
   solidRender(() => <SpacePopover hostEl={spacePopoverEl} />, spacePopoverEl)
+
+  folderPeekEl.innerHTML = ''
+  solidRender(() => <FolderPeekPopover hostEl={folderPeekEl} />, folderPeekEl)
 
   spaceSwitcherEl.innerHTML = ''
   solidRender(() => <SpaceSwitcher />, spaceSwitcherEl)
@@ -630,6 +798,7 @@ export function mountSidebarSolid (openCommandBar: () => void): void {
       const inside =
         Boolean(target && sidebarEl.contains(target)) ||
         Boolean(target && favPreviewEl.contains(target)) ||
+        Boolean(target && folderPeekEl.contains(target)) ||
         Boolean(target && spacePopoverEl.contains(target))
       if (e.clientX <= 264 || inside) {
         if (ui.sidebarHideTimer) {

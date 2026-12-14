@@ -121,12 +121,15 @@ export class BrowserManager implements BrowserWindowController {
       this.activeTabId = null
       this.services.sessionMgr.getSessionForPartition(this.privateSpace.partition)
     } else {
-      this.activeSpaceId = this.services.shared.activeSpaceId
       if (!this.services.consumedInitialTabs) {
         this.services.consumedInitialTabs = true
+        this.activeSpaceId = this.services.shared.activeSpaceId
         this.tabs = this.services.initialTabs
         this.activeTabId = this.services.initialActiveTabId
       } else {
+        const prefId = this.settings.newWindowSpaceId
+        const validPref = prefId && this.services.shared.spaces.some((s) => s.id === prefId)
+        this.activeSpaceId = validPref ? prefId : this.services.shared.activeSpaceId
         this.tabs = []
         this.activeTabId = null
       }
@@ -279,6 +282,7 @@ export class BrowserManager implements BrowserWindowController {
   }
 
   setOverlayOpen (open: boolean): void {
+    if (this.overlayOpen === open) return
     this.overlayOpen = open
     this.syncZOrder()
   }
@@ -571,14 +575,21 @@ export class BrowserManager implements BrowserWindowController {
       else this.zoomLevels[host] = next
       if (!this.isPrivate) this.services.store.scheduleSave(this.snapshotForPersist())
     }
-    this.sendToast(`Zoom ${Math.round(Math.pow(1.2, next) * 100)}%`)
+    const pct = Math.round(Math.pow(1.2, next) * 100)
+    tab.zoomPercent = pct
+    this.emitState()
+    this.sendToast(`Zoom ${pct}%`)
   }
 
   private applySavedZoom (wc: WebContents, rawUrl: string): void {
     const host = hostFromUrl(rawUrl)
     if (!host) return
     const saved = this.zoomLevels[host]
-    if (typeof saved === 'number' && !wc.isDestroyed()) wc.setZoomLevel(saved)
+    if (typeof saved === 'number' && !wc.isDestroyed()) {
+      wc.setZoomLevel(saved)
+      const tab = this.tabs.find((t) => t.id === this.activeTabId)
+      if (tab) tab.zoomPercent = Math.round(Math.pow(1.2, saved) * 100)
+    }
   }
 
   openPeek (rawUrl: string): void {
@@ -760,7 +771,7 @@ export class BrowserManager implements BrowserWindowController {
   }
 
   enforceActiveTabCap (): void {
-    const cap = this.settings.maxActiveTabs ?? 5
+    const cap = this.settings.maxActiveTabs ?? 3
     if (cap <= 0) return
 
     const activePool = this.tabs
@@ -1024,7 +1035,7 @@ export class BrowserManager implements BrowserWindowController {
   normalizeInputURL (raw: string): string {
     const s = raw.trim()
     if (!s) return 'https://www.google.com'
-    if (/^(https?|file):\/\//i.test(s)) return s
+    if (/^(https?|file):\/\//i.test(s) || /^view-source:/i.test(s)) return s
     if (!s.includes(' ') && (s.includes('.') || s.startsWith('localhost'))) return `https://${s}`
     return `${this.settings.searchEngineUrl || 'https://www.google.com/search?q='}${encodeURIComponent(s)}`
   }

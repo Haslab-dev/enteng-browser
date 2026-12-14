@@ -161,8 +161,8 @@ document.addEventListener(
 // localized labels (`surel`, `sandi`, `kata sandi`), and `type="text"` password
 // fields that flip to `password` on focus. All of those are handled here.
 
-const USER_FIELD_RE = /user|email|login|account|identifier|username|e-?mail|surel|sandi|akun|pengguna/i
-const PASS_FIELD_RE = /pass|pwd|sandi|secret|kata.?sandi|password/i
+const USER_FIELD_RE = /user|email|login|account|identifier|identity|identitas|username|e-?mail|surel|akun|pengguna|nik|nip|phone|telp|hp|mobile|inapas|\bid\b/i
+const PASS_FIELD_RE = /pass|pwd|sandi|secret|kata.?sandi|password|\bpin\b/i
 const SIGNUP_FIELD_RE = /register|signup|sign.?up|create|new.?pass|confirm|retype|ulangi/i
 const FILL_USER_SELECTOR =
   'input[type="email"], input[autocomplete="username"], input[name*="user" i], input[name*="email" i], input[type="text"]'
@@ -252,21 +252,33 @@ function classifyField (event: Event | null): HTMLInputElement | null {
   return input
 }
 
+function fieldHint (input: HTMLInputElement): string {
+  const labelByFor = input.id ? document.querySelector(`label[for="${CSS.escape(input.id)}"]`)?.textContent : ''
+  const parentLabel = input.closest('label')?.textContent || ''
+  return [input.name, input.id, input.placeholder, input.getAttribute('aria-label'), labelByFor, parentLabel]
+    .filter(Boolean)
+    .join(' ')
+}
+
 function isPassLikeField (input: HTMLInputElement): boolean {
   if (input.type === 'password') return true
   // Password fields commonly start as type="text" and switch on focus.
-  const hint = [input.name, input.id, input.placeholder, input.getAttribute('aria-label')]
-    .filter(Boolean)
-    .join(' ')
-  return input.autocomplete === 'current-password' || PASS_FIELD_RE.test(hint)
+  return input.autocomplete === 'current-password' || PASS_FIELD_RE.test(fieldHint(input))
 }
 
 function isUserLikeField (input: HTMLInputElement): boolean {
-  if (input.type === 'email') return true
-  const hint = [input.name, input.id, input.placeholder, input.getAttribute('aria-label')]
-    .filter(Boolean)
-    .join(' ')
-  return input.autocomplete === 'username' || USER_FIELD_RE.test(hint)
+  if (input.type === 'email' || input.type === 'tel') return true
+  if (input.autocomplete === 'username') return true
+  if (input.type && input.type !== 'text') return false
+  const hint = fieldHint(input)
+  if (USER_FIELD_RE.test(hint)) return true
+  // Fallback: a text input inside a form/page that has a password field (and isn't search/captcha/otp)
+  if (/search|cari|captcha|otp|kode/i.test(hint)) return false
+  const form = input.closest('form')
+  const passFields = form
+    ? Array.from(form.querySelectorAll<HTMLInputElement>('input[type="password"]'))
+    : findPassFields()
+  return passFields.length > 0 && !isPassLikeField(input)
 }
 
 function styleButton (btn: HTMLButtonElement, accent = '#eceef4') {

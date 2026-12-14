@@ -1,7 +1,8 @@
-import { createEffect, createSignal, For, Show } from 'solid-js'
+import { createEffect, createRoot, createSignal, For, Show } from 'solid-js'
 import { render as solidRender } from 'solid-js/web'
 import type { TabState } from '../../shared/types'
 import { $, displayHostFromUrl, faviconForURL, showToast, syncOverlays, ui } from '../state'
+import { trapFocusInModal } from './a11y'
 import { appState } from './store'
 
 const [mruCandidates, setMruCandidates] = createSignal<TabState[]>([])
@@ -175,6 +176,8 @@ export function closeScratchpad (): void {
 }
 
 /* ================= CR-23: WORKSPACE PRESET SAVE MODAL ================= */
+let releasePresetTrap: (() => void) | null = null
+
 export function openSavePresetModal (): void {
   const s = appState()
   if (!s || s.tabs.filter((t) => t.spaceId === s.activeSpaceId).length === 0) {
@@ -183,8 +186,11 @@ export function openSavePresetModal (): void {
   }
   ui.presetModalOpen = true
   const inp = $<HTMLInputElement>('preset-name-input')
+  const overlay = $<HTMLElement>('preset-overlay')
   inp.value = ''
-  $<HTMLElement>('preset-overlay').classList.remove('hidden')
+  overlay.classList.remove('hidden')
+  releasePresetTrap?.()
+  releasePresetTrap = trapFocusInModal(overlay)
   syncOverlays()
   inp.focus()
 }
@@ -193,6 +199,8 @@ export function closeSavePresetModal (): void {
   if (!ui.presetModalOpen) return
   ui.presetModalOpen = false
   $<HTMLElement>('preset-overlay').classList.add('hidden')
+  releasePresetTrap?.()
+  releasePresetTrap = null
   syncOverlays()
 }
 
@@ -233,19 +241,15 @@ export function mountWorkspaceExtraSolid (): void {
   $('scratchpad-close-btn').onclick = () => closeScratchpad()
 
   // Reactively toggle scratchpad pane visibility/mode
-  solidRender(
-    () => {
-      createEffect(() => {
-        const mode = scratchpadMode()
-        scratchpadPaneEl.classList.toggle('hidden', mode === 'closed')
-        scratchpadPaneEl.classList.toggle('overlay-mode', mode === 'overlay')
-        scratchpadPaneEl.classList.toggle('split-mode', mode === 'split')
-        scratchpadSplitBtn.textContent = mode === 'split' ? 'Full' : 'Split'
-      })
-      return null
-    },
-    document.createDocumentFragment() as unknown as HTMLElement
-  )
+  createRoot(() => {
+    createEffect(() => {
+      const mode = scratchpadMode()
+      scratchpadPaneEl.classList.toggle('hidden', mode === 'closed')
+      scratchpadPaneEl.classList.toggle('overlay-mode', mode === 'overlay')
+      scratchpadPaneEl.classList.toggle('split-mode', mode === 'split')
+      scratchpadSplitBtn.textContent = mode === 'split' ? 'Full' : 'Split'
+    })
+  })
 
   presetOverlayEl.onclick = (e) => {
     if (e.target === presetOverlayEl) closeSavePresetModal()

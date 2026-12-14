@@ -18,8 +18,8 @@ app.userAgentFallback = `Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWe
 app.commandLine.appendSwitch('process-per-site')
 app.commandLine.appendSwitch('disk-cache-size', '104857600')
 app.commandLine.appendSwitch('media-cache-size', '52428800')
-app.commandLine.appendSwitch('enable-features', 'BackForwardCache')
-app.commandLine.appendSwitch('renderer-process-limit', '8') // CR-001: bound renderer spawns on heavy tab sessions
+app.commandLine.appendSwitch('disable-features', 'BackForwardCache')
+app.commandLine.appendSwitch('renderer-process-limit', '4') // bound renderer spawns on 8 GB Macs without capping active tab heap (e.g. Figma)
 
 let services: SharedServices | null = null
 let windowSeq = 0
@@ -59,7 +59,7 @@ async function createBrowserWindow (opts?: { isPrivate?: boolean; initialUrl?: s
       preload: path.join(__dirname, '../preload/uiPreload.js'),
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: false
+      sandbox: true
     }
   })
   uiView.setBackgroundColor('#00000000')
@@ -208,6 +208,27 @@ function buildAppMenu (): void {
           label: 'Reload Tab',
           accelerator: 'CmdOrCtrl+R',
           click: () => sendUI('shortcut:reload')
+        },
+        {
+          label: 'Hard Reload (Bypass Cache)',
+          accelerator: 'CmdOrCtrl+Shift+R',
+          click: () => {
+            const bm = getFocusedManager()
+            const view = bm?.activeTabId ? bm.views.get(bm.activeTabId) : undefined
+            if (view && !view.webContents.isDestroyed()) view.webContents.reloadIgnoringCache()
+          }
+        },
+        {
+          label: 'View Page Source',
+          accelerator: 'CmdOrCtrl+U',
+          click: () => {
+            const bm = getFocusedManager()
+            const view = bm?.activeTabId ? bm.views.get(bm.activeTabId) : undefined
+            if (view && !view.webContents.isDestroyed()) {
+              const u = view.webContents.getURL()
+              if (u && !u.startsWith('view-source:')) bm?.openTab(`view-source:${u}`, true)
+            }
+          }
         },
         {
           label: 'Zoom In',

@@ -120,21 +120,16 @@
           </div>
 
           <div class="tb-group tb-actions">
-            <button id="btn-adblock-pill" class="tb-status-pill" title="Ad & Tracker Blocker">
+            <button id="btn-zoom-pill" class="tb-status-pill hidden" title="Reset Zoom (⌘0)" aria-label="Reset Page Zoom">100%</button>
+            <button id="btn-adblock-pill" class="tb-status-pill" title="Ad & Tracker Blocker" aria-label="Toggle Ad & Tracker Blocker">
               <span data-icon="shield" data-size="13"></span>
             </button>
-            <button id="btn-downloads" class="icon-btn dl-tb-btn" title="Downloads (⌘⇧J)">
+            <button id="btn-downloads" class="icon-btn dl-tb-btn" title="Downloads (⌘⇧J)" aria-label="Downloads">
               <span data-icon="download" data-size="15"></span>
               <span id="dl-active-dot" class="dl-active-dot hidden"></span>
             </button>
-            <button id="btn-reader" class="icon-btn" title="Reader Mode (⌘⌥R)" data-icon="book" data-size="15"></button>
-            <button id="btn-boost" class="icon-btn" title="Page Boosts (Dark Filter / CSS)" data-icon="palette" data-size="15"></button>
-            <button id="btn-screenshot" class="icon-btn" title="Area Screenshot (⌘⇧X / ⌘⌥S)" data-icon="camera" data-size="15"></button>
-            <button id="btn-bookmark" class="icon-btn" title="Bookmark to Folder" data-icon="bookmark" data-size="15"></button>
-            <button id="btn-pin-fav" class="icon-btn" title="Pin to Favorites" data-icon="star" data-size="15"></button>
-            <button id="btn-copy-url" class="icon-btn" title="Copy URL (⌘⇧C)" data-icon="link" data-size="15"></button>
-            <button id="btn-mute" class="icon-btn" title="Mute / Unmute" data-icon="volume" data-size="15"></button>
-            <button id="btn-devtools" class="icon-btn" title="DevTools (⌥⌘I)" data-icon="terminal-2" data-size="15"></button>
+            <button id="btn-copy-url" class="icon-btn" title="Copy URL (⌘⇧C)" data-icon="link" data-size="15" aria-label="Copy URL"></button>
+            <button id="btn-more-menu" class="icon-btn" title="Page & Developer Tools" data-icon="dots" data-size="15" aria-label="Page and Developer Tools" aria-haspopup="menu" aria-expanded="false"></button>
           </div>
         </header>
 
@@ -205,7 +200,7 @@
                 autocomplete="off"
                 spellcheck="false"
               />
-              <span class="kbd">⌘T</span>
+              <button class="empty-go-btn" type="submit" aria-label="Search or Open">↑</button>
             </form>
             <div id="empty-quick-favs" class="empty-quick-favs"></div>
           </div>
@@ -287,10 +282,12 @@
         </aside>
         </div>
 
+        <div id="link-preview-pill" class="link-preview-pill hidden" aria-hidden="true"></div>
+
         <!-- CR-2026.12-PLATFORM-01 WS-02: Page crash / hang recovery.
              Anchored inside the content column (not the window root) so the card
              covers only the tab viewport and never obscures the sidebar. -->
-        <div id="crash-overlay" class="crash-overlay hidden">
+        <div id="crash-overlay" class="crash-overlay hidden" role="alert" aria-live="assertive">
           <div class="crash-card">
             <div class="crash-icon" id="crash-icon">!</div>
             <div class="crash-title" id="crash-title">This page stopped responding</div>
@@ -320,6 +317,9 @@
     <!-- Space Switcher Popover -->
     <div id="space-popover" class="space-popover hidden"></div>
 
+    <!-- Folder Hover Sneak-Peek Popover (Dia-style) -->
+    <div id="folder-peek-popover" class="folder-peek-popover hidden"></div>
+
     <!-- Ctrl+Tab Visual MRU Tab Switcher (CR-21) -->
     <div id="mru-switcher" class="mru-switcher hidden">
       <div class="mru-hdr">Recent Tabs <span class="cmd-item-sub">⌃Tab · Release Ctrl to switch</span></div>
@@ -327,7 +327,7 @@
     </div>
 
     <!-- Save Workspace Preset Modal (CR-23) -->
-    <div id="preset-overlay" class="overlay hidden">
+    <div id="preset-overlay" class="overlay hidden" role="dialog" aria-modal="true" aria-label="Save Workspace Preset">
       <form id="preset-save-form" class="preset-modal">
         <strong>Save Workspace Preset</strong>
         <div class="sdesc">Save active Space tabs and Split View layout for 1-click restore.</div>
@@ -340,7 +340,7 @@
     </div>
 
     <!-- Floating Command Bar (Cmd+T) -->
-    <div id="cmd-overlay" class="overlay hidden">
+    <div id="cmd-overlay" class="overlay hidden" role="dialog" aria-modal="true" aria-label="Command Bar">
       <div class="cmd-modal">
         <div class="cmd-input-wrap">
           <span class="cmd-search-icon" data-icon="search" data-size="16"></span>
@@ -351,14 +351,14 @@
             autocomplete="off"
             spellcheck="false"
           />
-          <span class="cmd-hint">⌘T</span>
+          <button id="cmd-go-btn" class="cmd-go-btn" type="button">Go ↵</button>
         </div>
         <div id="cmd-results" class="cmd-results"></div>
       </div>
     </div>
 
     <!-- Dia-style Settings Modal (Cmd+,) -->
-    <div id="settings-overlay" class="overlay hidden">
+    <div id="settings-overlay" class="overlay hidden" role="dialog" aria-modal="true" aria-label="Settings">
       <div class="settings-modal">
         <aside class="settings-nav">
           <button class="snav-item active" data-tab="general">
@@ -506,7 +506,7 @@
                   <div class="slabel">Extend Space color into sidebar</div>
                   <div class="sdesc">Subtly tint sidebar surfaces with your active Space accent</div>
                 </div>
-                <button id="set-extend-tint" class="switch-btn on" role="switch" aria-checked="true">
+                <button id="set-extend-tint" class="switch-btn on" role="switch" aria-checked="true" aria-label="Extend Space Tint">
                   <span class="switch-thumb"></span>
                 </button>
               </div>
@@ -516,7 +516,7 @@
                   <div class="slabel">Auto Picture-in-Picture</div>
                   <div class="sdesc">Float playing video when switching away to another tab</div>
                 </div>
-                <button id="set-autopip" class="switch-btn on" role="switch" aria-checked="true">
+                <button id="set-autopip" class="switch-btn on" role="switch" aria-checked="true" aria-label="Auto Picture-in-Picture">
                   <span class="switch-thumb"></span>
                 </button>
               </div>
@@ -592,7 +592,7 @@
                     <div class="sdesc">Ghostery network-level blocking across all Space sessions</div>
                   </div>
                 </div>
-                <button id="set-adblock" class="switch-btn on" role="switch" aria-checked="true">
+                <button id="set-adblock" class="switch-btn on" role="switch" aria-checked="true" aria-label="Ad & Tracker Blocker">
                   <span class="switch-thumb"></span>
                 </button>
               </div>
@@ -655,6 +655,26 @@
 
           <!-- Spaces Tab -->
           <div id="stab-spaces" class="stab-content hidden">
+            <div class="ssection-title">Windows & Links</div>
+            <div class="scard">
+              <div class="srow">
+                <div>
+                  <div class="slabel">New windows open with</div>
+                  <div class="sdesc">Default Space for new browser windows (⌘N)</div>
+                </div>
+                <select id="set-new-win-space" class="s-select" aria-label="New windows open with"></select>
+              </div>
+              <div class="srow">
+                <div>
+                  <div class="slabel">Open external links in Little Enteng</div>
+                  <div class="sdesc">Preview external OS links in a mini floating window before moving to a Space</div>
+                </div>
+                <button id="set-little-enteng" class="switch-btn on" role="switch" aria-checked="true" type="button" aria-label="Open external links in Little Enteng">
+                  <span class="switch-thumb"></span>
+                </button>
+              </div>
+            </div>
+
             <div class="ssection-title">Spaces & Isolated Sessions</div>
             <div id="spaces-manage-list" class="scard"></div>
             <div class="scard">
@@ -667,15 +687,6 @@
                   <input id="new-space-input" type="text" placeholder="Space name..." />
                   <button id="new-space-btn" class="pill-btn primary-green">Add</button>
                 </div>
-              </div>
-              <div class="srow">
-                <div>
-                  <div class="slabel">Open external links in Little Enteng</div>
-                  <div class="sdesc">Preview external OS links in a mini floating window before moving to a Space</div>
-                </div>
-                <button id="set-little-enteng" class="switch-btn on" role="switch" aria-checked="true" type="button">
-                  <span class="switch-thumb"></span>
-                </button>
               </div>
             </div>
 
@@ -710,7 +721,7 @@
 
             <div id="vault-detail-view" class="hidden">
               <div class="vault-detail-hdr">
-                <button id="vault-back" class="icon-btn" data-icon="chevron-left" data-size="15"></button>
+                <button id="vault-back" class="icon-btn" data-icon="chevron-left" data-size="15" aria-label="Back to Vault list"></button>
                 <strong id="vault-detail-title">Password Detail</strong>
               </div>
               <div class="scard vault-form">
@@ -850,21 +861,22 @@
     </div>
 
     <!-- Find in Page (Cmd+F) -->
-    <div id="find-bar" class="find-bar hidden">
-      <input id="find-input" type="text" placeholder="Find in page..." />
-      <button id="find-prev" class="icon-btn" data-icon="chevron-left" data-size="14"></button>
-      <button id="find-next" class="icon-btn" data-icon="chevron-right" data-size="14"></button>
-      <button id="find-close" class="icon-btn" data-icon="x" data-size="14"></button>
+    <div id="find-bar" class="find-bar hidden" role="search" aria-label="Find in page">
+      <input id="find-input" type="text" placeholder="Find in page..." aria-label="Find in page" />
+      <span id="find-count" class="find-count hidden" aria-live="polite"></span>
+      <button id="find-prev" class="icon-btn" data-icon="chevron-left" data-size="14" aria-label="Previous match"></button>
+      <button id="find-next" class="icon-btn" data-icon="chevron-right" data-size="14" aria-label="Next match"></button>
+      <button id="find-close" class="icon-btn" data-icon="x" data-size="14" aria-label="Close find bar"></button>
     </div>
 
     <!-- Split Dropzone (CR-08) -->
     <div id="split-dropzone" class="split-dropzone hidden">Drop here for Split View</div>
 
     <!-- Password Save Modal (CR-11) -->
-    <div id="save-pass-banner" class="save-pass-modal hidden">
+    <div id="save-pass-banner" class="save-pass-modal hidden" role="dialog" aria-modal="true" aria-label="Save password">
       <div class="save-pass-hdr">
         <strong id="save-pass-host">Save password?</strong>
-        <button id="save-pass-no" class="icon-btn" data-icon="x" data-size="14"></button>
+        <button id="save-pass-no" class="icon-btn" data-icon="x" data-size="14" aria-label="Dismiss save password"></button>
       </div>
       <div class="save-pass-fields">
         <label class="vfield">
@@ -878,7 +890,7 @@
         <label class="vfield">
           <span>Password</span>
           <div class="vinput-row">
-            <input id="sp-password" type="password" />
+            <input id="sp-password" type="password" aria-label="Password" />
             <button id="sp-toggle-pass" class="icon-btn" title="Show / Hide" data-icon="eye" data-size="14"></button>
           </div>
         </label>
@@ -891,17 +903,10 @@
     </div>
 
     <!-- Site Security & Certificate Popover (CR-01) -->
-    <div id="ssl-popover" class="ssl-popover hidden">
-      <div class="ssl-pop-hdr">
-        <span id="ssl-pop-icon" class="ssl-pop-icon"></span>
-        <div>
-          <div id="ssl-pop-title" class="slabel">Connection is secure</div>
-          <div id="ssl-pop-host" class="sdesc"></div>
-        </div>
-      </div>
-      <div id="ssl-pop-desc" class="ssl-pop-desc"></div>
-      <div id="ssl-pop-perms" class="ssl-pop-perms"></div>
-    </div>
+    <div id="ssl-popover" class="ssl-popover hidden"></div>
+
+    <!-- Compact Page & Developer Tools Dropdown -->
+    <div id="more-menu-popover" class="more-menu-popover hidden" role="menu" aria-label="Page and Developer Tools"></div>
 
     <!-- Site Permission Request Popover (CR-01) -->
     <div id="perm-popover" class="perm-popover hidden">
@@ -922,7 +927,7 @@
         <strong>Downloads</strong>
         <div class="tb-group">
           <button id="dl-clear-done" class="pill-btn" type="button">Clear completed</button>
-          <button id="dl-drawer-close" class="icon-btn" data-icon="x" data-size="14"></button>
+          <button id="dl-drawer-close" class="icon-btn" data-icon="x" data-size="14" aria-label="Close Downloads"></button>
         </div>
       </div>
       <div id="downloads-list" class="downloads-list"></div>
@@ -939,7 +944,7 @@
       </div>
       <div class="boosts-row">
         <span class="slabel">Force Dark Filter</span>
-        <button id="boost-dark-switch" class="switch-btn" role="switch" aria-checked="false" type="button">
+        <button id="boost-dark-switch" class="switch-btn" role="switch" aria-checked="false" type="button" aria-label="Force Dark Filter">
           <span class="switch-thumb"></span>
         </button>
       </div>
@@ -963,7 +968,7 @@
       </div>
     </div>
 
-    <div id="bloat-toast" class="bloat-toast hidden">
+    <div id="bloat-toast" class="bloat-toast hidden" role="alert" aria-live="assertive">
       <div class="bloat-toast-msg" id="bloat-toast-msg"></div>
       <div class="bloat-toast-actions">
         <button id="bloat-sleep-btn" class="pill-btn primary-green" type="button">Sleep Tab</button>
@@ -972,7 +977,7 @@
       </div>
     </div>
 
-    <div id="toast" class="toast hidden"></div>
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
     <div id="downloads-bar" class="downloads-bar hidden"></div>
 
     <script src="../../dist/renderer/app.js"></script>

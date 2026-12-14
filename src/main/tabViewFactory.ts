@@ -1,4 +1,4 @@
-import { WebContents, WebContentsView } from 'electron'
+import { dialog, WebContents, WebContentsView } from 'electron'
 import * as path from 'path'
 import { TabState } from '../shared/types'
 import { BrowserWindowController, VIEW_CORNER_RADIUS } from './browserTypes'
@@ -37,14 +37,14 @@ export function createTabWebContentsView (
   attachPageContextMenu(bm, wc)
 
   wc.on('will-navigate', (event, url) => {
-    if (!/^(https?|file|about|blob|data):/i.test(url)) {
+    if (!/^(https?|file|about|blob|data|view-source):/i.test(url)) {
       event.preventDefault()
       void handleExternalProtocol(url)
     }
   })
 
   wc.setWindowOpenHandler(({ url, disposition }) => {
-    if (!/^(https?|file|about|blob|data):/i.test(url)) {
+    if (!/^(https?|file|about|blob|data|view-source):/i.test(url)) {
       void handleExternalProtocol(url)
       return { action: 'deny' }
     }
@@ -165,6 +165,49 @@ export function createTabWebContentsView (
     if (!tab.unresponsive) return
     tab.unresponsive = false
     bm.emitStatePublic()
+  })
+
+  wc.on('found-in-page', (_e, result) => {
+    if (bm.activeTabId === tab.id && !bm.uiView.webContents.isDestroyed()) {
+      bm.uiView.webContents.send('browser:find-result', {
+        activeMatchOrdinal: result.activeMatchOrdinal,
+        matches: result.matches
+      })
+    }
+  })
+
+  wc.on('update-target-url', (_e, targetUrl) => {
+    if (bm.activeTabId === tab.id && !bm.uiView.webContents.isDestroyed()) {
+      bm.uiView.webContents.send('browser:target-url', targetUrl || '')
+    }
+  })
+
+  wc.on('will-prevent-unload', (event) => {
+    const choice = dialog.showMessageBoxSync({
+      type: 'question',
+      buttons: ['Leave', 'Stay'],
+      defaultId: 1,
+      cancelId: 1,
+      title: 'Leave site?',
+      message: 'Changes you made may not be saved.'
+    })
+    if (choice === 0) event.preventDefault()
+  })
+
+  wc.on('certificate-error', (event, url, error, certificate, callback) => {
+    event.preventDefault()
+    void dialog
+      .showMessageBox({
+        type: 'warning',
+        buttons: ['Back to Safety', 'Proceed Anyway (Unsafe)'],
+        defaultId: 0,
+        cancelId: 0,
+        title: 'Your connection is not private',
+        message: `Certificate error for ${url}`,
+        detail: `${error}${certificate?.issuerName ? ` (${certificate.issuerName})` : ''}`
+      })
+      .then(({ response }) => callback(response === 1))
+      .catch(() => callback(false))
   })
 
   tab.sleeping = false

@@ -7,6 +7,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-14
+
+### Added
+- **Dia Browser Parity:**
+  - Collapsed folder hover sneak-peek popover (`#folder-peek-popover`) displaying folder bookmarks with favicons and 1-click open.
+  - Space switcher popover (`#space-popover`) with `✓` active indicator, `⌃1`–`⌃9` keyboard shortcut hints, **New Space...**, and **Space Settings**, plus global `Ctrl+1`–`Ctrl+9` Space switching.
+  - **Settings → Spaces:** Added **New windows open with** (`Last Active Space` or specific Space) and **Remove** Space button.
+  - Dia-style Command Bar & New Tab autocomplete: prioritizes Open Tabs / Favorites / History for domain/prefix queries, prioritizes Google Search (`Google ↵`) when typing space-separated phrases while keeping related History below, and supports multi-word tokenized History matching.
+  - Compact toolbar with a `⋯` **Page & Developer Tools** dropdown (`#more-menu-popover`) grouping Page Tools, Save & Organize, and Developer actions.
+- **Developer Experience & Browser Parity:**
+  - **Hard Reload (Bypass Cache)** (`⌘⇧R`), **View Page Source** (`⌘U`), **1-Click Clear Site Data (Current Origin)**, and **Copy Current Origin** in App Menu, page context menu, SSL popover, and Command Bar.
+  - **Find-in-Page Match Counter** (`found-in-page`), **Hover Link URL Preview** (`update-target-url`), **Toolbar Zoom Pill** (`#btn-zoom-pill`), `will-prevent-unload` confirmation dialog, and `certificate-error` TLS warning prompt.
+- **Accessibility, Security & Testing:**
+  - `aria-label` on icon-only buttons and inputs, `role="dialog" aria-modal="true"` with focus trapping & restoration (`src/renderer/solid/a11y.ts`), `aria-live` status/alert regions, and `Enter`/`Space` keyboard activation on interactive rows.
+  - Enabled `sandbox: true` on `uiView`, added `CODESIGN_IDENTITY` support in `scripts/install-mac.sh`, and added `bun test` unit tests (`tests/core.test.ts`) wired into `bun run verify`.
+
+### Changed
+- **8 GB Mac Memory Tuning:** Disabled `BackForwardCache`, lowered `renderer-process-limit` from `8` to `4`, and lowered default `maxActiveTabs` (`5` → `3`) and `autoSleepMinutes` (`3` → `2`) without imposing a global V8 heap cap so heavy apps like Figma continue running smoothly.
+
+### Fixed
+- **SolidJS Bundle & Startup:** Added `format: 'iife'` in `scripts/build-ui.mjs` so `solid-js/web`'s internal `addEventListener` no longer shadows `window.addEventListener`, and wrapped reactive effects in `createRoot`.
+- **Hover Flicker:** Added an early-return guard in `BrowserManager.setOverlayOpen()` to avoid redundant `addChildView` z-order thrashing, and removed `backdrop-filter` from floating popovers over sibling `WebContentsView`s.
+- **Autofill Identity Detection:** Expanded `USER_FIELD_RE` (`identity`, `nik`, `nip`, `phone`, `inapas`, `<label>` text, and form-proximity fallback) in `src/preload/tabPreload.ts` so autofill appears on username/email/ID fields as well as password fields.
+- **Persistent Login Cookies:** Promoted `session: true` cookies on `persist:*` partitions to 14-day persistent cookies and added 400ms debounced `flushStore()` on cookie changes so logins survive `bun run dev` restarts and `Ctrl+C`.
+
 ## [0.2.0] - 2026-12-14
 
 ### Added

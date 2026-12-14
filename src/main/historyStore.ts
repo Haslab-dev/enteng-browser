@@ -72,11 +72,15 @@ export class HistoryStore {
   }
 
   search (query: string, limit = 10): HistoryEntry[] {
-    const q = query.trim().toLowerCase()
+    const tokens = query.trim().toLowerCase().split(/\s+/).filter(Boolean)
     const all = Array.from(this.entries.values())
-    const matched = q
-      ? all.filter((e) => e.url.toLowerCase().includes(q) || e.title.toLowerCase().includes(q))
-      : all
+    const matched =
+      tokens.length > 0
+        ? all.filter((e) => {
+            const hay = `${e.title} ${e.url}`.toLowerCase()
+            return tokens.every((tok) => hay.includes(tok))
+          })
+        : all
     matched.sort((a, b) => b.lastVisited - a.lastVisited)
     return matched.slice(0, limit)
   }

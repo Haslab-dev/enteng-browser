@@ -17,8 +17,9 @@ else
   exit 1
 fi
 
-echo "3/4 Signing $APP_PATH (ad-hoc)..."
-codesign --force --deep --sign - "$APP_PATH"
+SIGN_IDENTITY="${CODESIGN_IDENTITY:--}"
+echo "3/4 Signing $APP_PATH (identity: $SIGN_IDENTITY)..."
+codesign --force --deep --sign "$SIGN_IDENTITY" "$APP_PATH"
 codesign --verify --deep --strict "$APP_PATH"
 
 TARGET_DIR="${INSTALL_DIR:-/Applications}"

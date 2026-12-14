@@ -131,6 +131,46 @@ export class SessionManager {
     }
     this.configured.add(partition)
 
+    // Persist session-only cookies (e.g. logins without "Remember me") across
+    // browser restarts for non-private Spaces, matching Chrome's "Continue where you left off".
+    if (partition.startsWith('persist:')) {
+      const promoting = new Set<string>()
+      let flushTimer: NodeJS.Timeout | null = null
+      const scheduleCookieFlush = () => {
+        if (flushTimer) clearTimeout(flushTimer)
+        flushTimer = setTimeout(() => {
+          flushTimer = null
+          void sess.cookies.flushStore().catch(() => undefined)
+        }, 400)
+      }
+      sess.cookies.on('changed', (_e, cookie, _cause, removed) => {
+        scheduleCookieFlush()
+        if (removed || !cookie.session || !cookie.domain) return
+        const key = `${cookie.domain}|${cookie.path}|${cookie.name}|${cookie.value}`
+        if (promoting.has(key)) return
+        promoting.add(key)
+        const host = cookie.domain.replace(/^\./, '')
+        const url = `${cookie.secure ? 'https' : 'http'}://${host}${cookie.path || '/'}`
+        const isHostPrefix = cookie.name.startsWith('__Host-')
+        void sess.cookies
+          .set({
+            url,
+            name: cookie.name,
+            value: cookie.value,
+            ...(cookie.domain.startsWith('.') && !isHostPrefix ? { domain: cookie.domain } : {}),
+            path: cookie.path || '/',
+            secure: cookie.secure,
+            httpOnly: cookie.httpOnly,
+            sameSite: cookie.sameSite,
+            expirationDate: Math.floor(Date.now() / 1000) + 60 * 60 * 24 * 14
+          })
+          .catch(() => undefined)
+          .finally(() => {
+            setTimeout(() => promoting.delete(key), 500)
+          })
+      })
+    }
+
     // CR-2026.12-PLATFORM-01 WS-03: enable spellcheck for tab sessions. Only the
     // OS locale dictionary is loaded so memory stays bounded; app chrome inputs
     // keep spellcheck="false" and are unaffected.

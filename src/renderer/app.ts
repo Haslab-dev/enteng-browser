@@ -12,12 +12,13 @@ import {
   openHistoryView,
   toggleDownloadsDrawer,
   toggleReaderMode,
-  updateDownloadProgressUI
+  updateDownloadProgressUI,
+  updateFindResult
 } from './solid/Overlays'
 import { closeSettingsModal, mountSettingsSolid, openSettingsModal } from './solid/Settings'
 import { closeSpacePopover, mountSidebarSolid, openSidebarPeek, triggerFolderRename } from './solid/Sidebar'
 import { setActiveBloatWarning, setAppState, setMemoryStats } from './solid/store'
-import { closeSslPopover, focusActiveAddressBar, mountToolbarSolid } from './solid/Toolbar'
+import { closeMoreMenu, closeSslPopover, focusActiveAddressBar, mountToolbarSolid } from './solid/Toolbar'
 import {
   cancelMruSwitcher,
   closeSavePresetModal,
@@ -151,6 +152,13 @@ $('peek-expand').onclick = () => window.enteng.expandPeek()
 peekOverlayEl.onclick = (e) => {
   if (e.target === peekOverlayEl) window.enteng.closePeek()
 }
+emptySearchInputEl.oninput = () => {
+  const val = emptySearchInputEl.value
+  if (val) {
+    emptySearchInputEl.value = ''
+    openCommandBar(val)
+  }
+}
 emptySearchFormEl.onsubmit = (e) => {
   e.preventDefault()
   const val = emptySearchInputEl.value.trim()
@@ -167,6 +175,9 @@ window.addEventListener('mousedown', (e) => {
   }
   if (ui.sslPopoverOpen && !$('ssl-popover').contains(target) && !target?.closest('#addr-sec-btn')) {
     closeSslPopover()
+  }
+  if (ui.moreMenuOpen && !$('more-menu-popover').contains(target) && !target?.closest('#btn-more-menu')) {
+    closeMoreMenu()
   }
   if (ui.boostsPopoverOpen && !$('boosts-popover').contains(target) && !target?.closest('#btn-boost')) {
     closeBoostsPopover()
@@ -189,6 +200,14 @@ window.addEventListener('keydown', (e) => {
     stepMruSwitcher(e.shiftKey)
     return
   }
+  if (e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && /^[1-9]$/.test(key)) {
+    const sp = ui.state?.spaces[Number(key) - 1]
+    if (sp && !ui.state?.isPrivate) {
+      e.preventDefault()
+      window.enteng.switchSpace(sp.id)
+    }
+    return
+  }
   if (e.key === 'Escape') {
     if (ui.mruOpen) cancelMruSwitcher()
     else if (ui.presetModalOpen) closeSavePresetModal()
@@ -197,6 +216,7 @@ window.addEventListener('keydown', (e) => {
     else if (ui.settingsOpen) closeSettingsModal()
     else if (ui.downloadsDrawerOpen) toggleDownloadsDrawer(false)
     else if (ui.boostsPopoverOpen) closeBoostsPopover()
+    else if (ui.moreMenuOpen) closeMoreMenu()
     else if (ui.sslPopoverOpen) closeSslPopover()
     else if (ui.spacePopoverOpen) closeSpacePopover()
     else if (ui.findBarOpen) closeFindBar()
@@ -323,4 +343,15 @@ window.enteng.onState((s) => render(s))
 window.enteng.onMemory((mem) => updateMemoryUI(mem))
 window.enteng.onDownloadProgress((dl) => updateDownloadProgressUI(dl))
 window.enteng.onBloatWarning((warn) => showBloatWarning(warn))
+window.enteng.onFindResult((res) => updateFindResult(res))
+window.enteng.onTargetUrl((url) => {
+  const pill = $<HTMLElement>('link-preview-pill')
+  if (!url) {
+    pill.classList.add('hidden')
+    pill.textContent = ''
+  } else {
+    pill.textContent = url
+    pill.classList.remove('hidden')
+  }
+})
 void window.enteng.getState().then((s) => render(s))
