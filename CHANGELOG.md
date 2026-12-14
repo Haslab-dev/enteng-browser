@@ -7,7 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-14
+
 ### Added
+- **SolidJS Renderer Migration:** Migrated the entire renderer UI (`src/renderer/`) to SolidJS (`solid-js@^1.9.11`) with a reactive signal store (`src/renderer/solid/store.ts`), custom `Bun.build` + `babel-preset-solid` pipeline (`scripts/build-ui.mjs`), and `tsconfig.ui.json` typechecking.
+- **Graceful Session & Cookie Flush:** Added `flushAllPersistentSessions()` in `SessionManager` and wired `before-quit` + `SIGINT`/`SIGTERM` handlers in `src/main/index.ts` so `persist:*` cookies and storage are flushed cleanly on quit or `bun run dev` restart.
 
 #### Platform Polish (`CR-2026.12-PLATFORM-01`)
 - **System Theme Integration (`WS-01`):** New **Settings → Tabs → Appearance** segmented control (*System* / *Light* / *Dark*). `nativeTheme.themeSource` is resolved before the first window is created, so the shell adopts the macOS appearance without a dark/light flash, and a `nativeTheme.on('updated')` listener re-broadcasts state so live OS appearance changes apply in under a second. Ships a full light palette via `:root[data-theme="light"]` plus an adaptive window `backgroundColor`.
@@ -15,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Spellcheck for Web Content (`WS-03`):** Tab sessions now call `setSpellCheckerEnabled(true)` with the dictionary bound to `app.getLocale()`. Application chrome inputs (Command Bar, Settings, Scratchpad) keep `spellcheck="false"`.
 
 ### Changed
+- **Async `safeStorage` Vault API:** Migrated `PasswordVault` (`src/main/vault.ts`) and its IPC handlers (`src/main/globalIpc.ts`) from deprecated synchronous `safeStorage.isEncryptionAvailable` / `decryptString` / `encryptString` to `isAsyncEncryptionAvailable` / `decryptStringAsync` / `encryptStringAsync`.
 - `BrowserSettings` gained optional `themeMode`, and `TabState` gained optional `crashed` / `unresponsive`. All new fields are optional with read-time fallbacks, so existing `state.json` files load unchanged without migration.
 - **Themed surface tokens (`WS-01b`):** 81 inline `rgba(255, 255, 255, a)` values and 13 hardcoded dark surfaces were replaced by 26 `--w*` surface/divider tokens and 12 `--elev-*` elevation tokens, all inverted under `:root[data-theme="light"]`. Raised surfaces (Settings modal, History, Peek bar, Scratchpad) now follow the active palette instead of staying dark.
 - `--sidebar-tint` is now resolved against the active palette (`var(--sidebar-bg)`, `var(--private-sidebar-bg)`, or `color-mix(in srgb, <accent> 8.5%, var(--sidebar-bg))`) instead of a raw hex baked from a dark base.

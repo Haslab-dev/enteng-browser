@@ -97,6 +97,21 @@ export class SessionManager {
     return true
   }
 
+  async flushAllPersistentSessions (): Promise<void> {
+    const tasks: Promise<void>[] = []
+    for (const partition of this.configured) {
+      if (!partition.startsWith('persist:')) continue
+      const sess = session.fromPartition(partition)
+      tasks.push(sess.cookies.flushStore().catch(() => undefined))
+      tasks.push(
+        Promise.resolve().then(() => {
+          sess.flushStorageData()
+        })
+      )
+    }
+    await Promise.all(tasks)
+  }
+
   async clearSessionData (partition: string, opts: { cache: boolean; cookies: boolean }): Promise<void> {
     const sess = this.getSessionForPartition(partition)
     if (opts.cache) {

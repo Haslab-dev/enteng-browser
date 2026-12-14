@@ -1,5 +1,9 @@
 import { ipcRenderer, webFrame } from 'electron'
-import { CredentialPromptItem } from '../shared/types'
+import { AutofillState, CredentialPromptItem } from '../shared/types'
+
+// Subframes share this preload (nodeIntegrationInSubFrames). Tab-level features
+// below are top-frame only; password autofill runs in every frame.
+const IS_TOP_FRAME = window.top === window
 
 // 0. Main-world browser identity alignment (consistent Sec-CH-UA / userAgentData / Google Sign-In compatibility)
 try {
@@ -71,7 +75,7 @@ try {
 
 // 0b. Left-edge hover detection so collapsed sidebar auto-opens smoothly
 let lastEdgePing = 0
-window.addEventListener(
+if (IS_TOP_FRAME) window.addEventListener(
   'mousemove',
   (e) => {
     if (e.clientX <= 8) {
@@ -89,7 +93,7 @@ window.addEventListener(
 let lastSent = 0
 let scrollTimer: ReturnType<typeof setTimeout> | null = null
 
-window.addEventListener(
+if (IS_TOP_FRAME) window.addEventListener(
   'scroll',
   () => {
     const now = Date.now()
@@ -110,7 +114,7 @@ window.addEventListener(
 )
 
 // 2. Peek (Shift+Click) & Little Enteng (Shift+Alt+Click)
-document.addEventListener(
+if (IS_TOP_FRAME) document.addEventListener(
   'click',
   (e) => {
     if (!e.shiftKey) return
@@ -151,8 +155,23 @@ document.addEventListener(
 )
 
 // 4. Lightweight Password Autofill dropdown from Enteng Vault
+//
+// Sites hide credential fields in many ways: shadow roots (retargets `e.target`
+// to the host), same-origin iframes (separate document, no preload until now),
+// localized labels (`surel`, `sandi`, `kata sandi`), and `type="text"` password
+// fields that flip to `password` on focus. All of those are handled here.
+
+const USER_FIELD_RE = /user|email|login|account|identifier|username|e-?mail|surel|sandi|akun|pengguna/i
+const PASS_FIELD_RE = /pass|pwd|sandi|secret|kata.?sandi|password/i
+const SIGNUP_FIELD_RE = /register|signup|sign.?up|create|new.?pass|confirm|retype|ulangi/i
+const FILL_USER_SELECTOR =
+  'input[type="email"], input[autocomplete="username"], input[name*="user" i], input[name*="email" i], input[type="text"]'
+
 let autofillBox: HTMLDivElement | null = null
 let removeAutofillTimer: ReturnType<typeof setTimeout> | null = null
+let activeField: HTMLInputElement | null = null
+let autofillState: AutofillState | null = null
+let fetchSeq = 0
 
 function cancelRemoveAutofillTimer () {
   if (removeAutofillTimer !== null) {
@@ -167,14 +186,49 @@ function removeAutofillBox () {
     autofillBox.remove()
     autofillBox = null
   }
+  activeField = null
+}
+
+// Deep query that pierces open shadow roots inside this document.
+function deepQuerySelectorAll (selector: string): HTMLElement[] {
+  const out: HTMLElement[] = []
+  const walk = (root: Document | ShadowRoot) => {
+    Array.from(root.querySelectorAll(selector)).forEach((el) => out.push(el as HTMLElement))
+    Array.from(root.querySelectorAll('*')).forEach((el) => {
+      if (el.shadowRoot) walk(el.shadowRoot)
+    })
+  }
+  walk(document)
+  return out
+}
+
+function findUserField (): HTMLInputElement | null {
+  for (const el of deepQuerySelectorAll(FILL_USER_SELECTOR)) {
+    const input = el as HTMLInputElement
+    if (input.type !== 'password' && !input.disabled && !input.readOnly) return input
+  }
+  return null
+}
+
+function findPassFields (): HTMLInputElement[] {
+  const out: HTMLInputElement[] = []
+  for (const el of deepQuerySelectorAll('input')) {
+    const input = el as HTMLInputElement
+    if (input.type === 'password' && !input.disabled && !input.readOnly) out.push(input)
+  }
+  return out
 }
 
 function setReactSafeValue (input: HTMLInputElement, val: string) {
-  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
+  const proto = Object.getPrototypeOf(input) as object
+  const setter =
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set ??
+    Object.getOwnPropertyDescriptor(proto, 'value')?.set
   if (setter) setter.call(input, val)
   else input.value = val
   input.dispatchEvent(new Event('input', { bubbles: true }))
   input.dispatchEvent(new Event('change', { bubbles: true }))
+  input.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true, key: 'Unidentified' }))
 }
 
 function generateStrongPassword (length = 18): string {
@@ -186,36 +240,79 @@ function generateStrongPassword (length = 18): string {
   return out
 }
 
-async function showAutofillForInput (input: HTMLInputElement | null) {
-  if (!input || input.tagName !== 'INPUT' || input.readOnly || input.disabled) return
-  const isPass = input.type === 'password'
-  const userHint = [input.name, input.id, input.placeholder, input.getAttribute('aria-label')].filter(Boolean).join(' ')
-  const isUser =
-    input.type === 'email' ||
-    input.autocomplete === 'username' ||
-    /user|email|login|account/i.test(userHint)
+// Classify a focused element. Resolves shadow retargeting via composedPath so
+// `<my-input>` hosts still yield the real inner <input>.
+function classifyField (event: Event | null): HTMLInputElement | null {
+  if (!event) return null
+  const path = typeof event.composedPath === 'function' ? event.composedPath() : []
+  const candidate = (path[0] ?? event.target) as HTMLElement | null
+  if (!candidate || candidate.tagName !== 'INPUT') return null
+  const input = candidate as HTMLInputElement
+  if (input.disabled || input.readOnly) return null
+  return input
+}
 
-  if (!isPass && !isUser) return
+function isPassLikeField (input: HTMLInputElement): boolean {
+  if (input.type === 'password') return true
+  // Password fields commonly start as type="text" and switch on focus.
+  const hint = [input.name, input.id, input.placeholder, input.getAttribute('aria-label')]
+    .filter(Boolean)
+    .join(' ')
+  return input.autocomplete === 'current-password' || PASS_FIELD_RE.test(hint)
+}
 
-  cancelRemoveAutofillTimer()
-  const creds = (await ipcRenderer.invoke('vault:getForPage')) as CredentialPromptItem[]
-  if (document.activeElement !== input) return
+function isUserLikeField (input: HTMLInputElement): boolean {
+  if (input.type === 'email') return true
+  const hint = [input.name, input.id, input.placeholder, input.getAttribute('aria-label')]
+    .filter(Boolean)
+    .join(' ')
+  return input.autocomplete === 'username' || USER_FIELD_RE.test(hint)
+}
 
-  const isSignupField =
-    isPass &&
-    (input.autocomplete === 'new-password' ||
-      creds.length === 0 ||
-      /register|signup|create|new/i.test(input.name || input.id || ''))
-  if ((!creds || creds.length === 0) && !isSignupField) return
+function styleButton (btn: HTMLButtonElement, accent = '#eceef4') {
+  btn.type = 'button'
+  btn.style.cssText = `
+    display: block; width: 100%; text-align: left;
+    background: transparent; color: ${accent}; border: none;
+    padding: 7px 10px; border-radius: 6px; cursor: pointer;
+    font: inherit; line-height: 1.3;
+  `
+  btn.addEventListener('mouseenter', () => { btn.style.background = 'rgba(255,255,255,0.08)' })
+  btn.addEventListener('mouseleave', () => { btn.style.background = 'transparent' })
+}
 
+function fillCredential (input: HTMLInputElement, cred: CredentialPromptItem) {
+  const userField = findUserField()
+  if (userField && cred.username) setReactSafeValue(userField, cred.username)
+  // Prefer the password field in the same form so multi-form pages stay correct.
+  const form = input.closest('form')
+  const scopedPass = form ? Array.from(form.querySelectorAll<HTMLInputElement>('input[type="password"]')) : []
+  const passFields = scopedPass.length > 0 ? scopedPass : findPassFields()
+  if (passFields.length > 0) {
+    for (const pf of passFields) setReactSafeValue(pf, cred.password)
+  } else if (input.type === 'password') {
+    setReactSafeValue(input, cred.password)
+  }
+  // Some flows need focus to validate; keep focus on the password field.
+  const target = passFields[0] ?? input
+  target.focus()
+}
+
+function buildAutofillBox (input: HTMLInputElement, creds: CredentialPromptItem[], showGenerator: boolean) {
   removeAutofillBox()
   const rect = input.getBoundingClientRect()
+  const top = Math.min(window.innerHeight - 16, rect.bottom + 4)
+  const maxHeight = Math.max(60, window.innerHeight - top - 12)
+
   const box = document.createElement('div')
+  box.setAttribute('data-enteng-autofill', '1')
   box.style.cssText = `
     position: fixed;
-    left: ${Math.max(8, rect.left)}px;
-    top: ${Math.min(window.innerHeight - 120, rect.bottom + 4)}px;
+    left: ${Math.max(8, Math.min(rect.left, window.innerWidth - 264))}px;
+    top: ${top}px;
     z-index: 2147483647;
+    max-height: ${maxHeight}px;
+    overflow-y: auto;
     background: #1e2028;
     color: #eceef4;
     border: 1px solid rgba(255,255,255,0.16);
@@ -224,60 +321,126 @@ async function showAutofillForInput (input: HTMLInputElement | null) {
     font-family: -apple-system, BlinkMacSystemFont, sans-serif;
     font-size: 12px;
     padding: 4px;
-    min-width: 210px;
+    min-width: 240px;
+    box-sizing: border-box;
   `
+
+  // mousedown (not click) so the field never loses focus before we fill it.
+  box.addEventListener('mousedown', (ev) => ev.preventDefault())
 
   for (const c of creds) {
     const btn = document.createElement('button')
-    btn.type = 'button'
-    btn.textContent = `🔑 Fill ${c.username || '(saved user)'}`
-    btn.style.cssText = `
-      display: block; width: 100%; text-align: left;
-      background: transparent; color: #eceef4; border: none;
-      padding: 6px 10px; border-radius: 6px; cursor: pointer;
-    `
-    btn.onmousedown = (ev) => {
+    styleButton(btn)
+    btn.textContent = `🔑 ${c.username || '(saved user)'}`
+    btn.title = c.username ? `Fill ${c.username}` : 'Fill saved password'
+    btn.addEventListener('mousedown', (ev) => {
       ev.preventDefault()
-      const form = input.closest('form') || document
-      const userField = form.querySelector<HTMLInputElement>(
-        'input[type="email"], input[autocomplete="username"], input[name*="user" i], input[name*="email" i], input[type="text"]'
-      )
-      const passField = form.querySelector<HTMLInputElement>('input[type="password"]')
-      if (userField && c.username) setReactSafeValue(userField, c.username)
-      if (passField) setReactSafeValue(passField, c.password)
+      fillCredential(input, c)
       removeAutofillBox()
-    }
+    })
     box.appendChild(btn)
   }
 
-  if (isSignupField) {
+  if (creds.length > 0) {
+    const divider = document.createElement('div')
+    divider.style.cssText = 'height:1px; margin:3px 6px; background:rgba(255,255,255,0.10);'
+    box.appendChild(divider)
+  }
+
+  if (showGenerator) {
     const genBtn = document.createElement('button')
-    genBtn.type = 'button'
+    styleButton(genBtn, '#34d399')
     genBtn.textContent = '✨ Generate Strong Password'
-    genBtn.style.cssText = `
-      display: block; width: 100%; text-align: left;
-      background: transparent; color: #34d399; border: none;
-      padding: 6px 10px; border-radius: 6px; cursor: pointer; font-weight: 500;
-    `
-    genBtn.onmousedown = (ev) => {
+    genBtn.addEventListener('mousedown', (ev) => {
       ev.preventDefault()
       const pw = generateStrongPassword(18)
       const form = input.closest('form')
-      const passFields = form ? Array.from(form.querySelectorAll<HTMLInputElement>('input[type="password"]')) : [input]
-      for (const pf of passFields) setReactSafeValue(pf, pw)
+      const passFields = form
+        ? Array.from(form.querySelectorAll<HTMLInputElement>('input[type="password"]'))
+        : findPassFields()
+      const targets = passFields.length > 0 ? passFields : [input]
+      for (const pf of targets) setReactSafeValue(pf, pw)
       removeAutofillBox()
-    }
+    })
     box.appendChild(genBtn)
   }
 
-  ;(document.body || document.documentElement).appendChild(box)
+  if (autofillState === 'locked') {
+    const hint = document.createElement('button')
+    styleButton(hint, '#fbbf24')
+    hint.textContent = '🔒 Unlock vault to autofill'
+    hint.addEventListener('mousedown', (ev) => {
+      ev.preventDefault()
+      ipcRenderer.send('vault:openUI')
+      removeAutofillBox()
+    })
+    box.appendChild(hint)
+  }
+
+  const host = document.body || document.documentElement
+  host.appendChild(box)
   autofillBox = box
+  activeField = input
+}
+
+async function showAutofillForInput (event: Event | null): Promise<void> {
+  const input = classifyField(event)
+  if (!input) return
+  const isPass = isPassLikeField(input)
+  const isUser = isUserLikeField(input)
+  if (!isPass && !isUser) return
+
+  const mySeq = ++fetchSeq
+  cancelRemoveAutofillTimer()
+
+  let state: AutofillState = 'empty'
+  let creds: CredentialPromptItem[] = []
+  try {
+    const res = await ipcRenderer.invoke('vault:getForPage')
+    // Backwards compatible: older main processes return a bare array.
+    if (Array.isArray(res)) {
+      creds = res as CredentialPromptItem[]
+      state = creds.length > 0 ? 'ready' : 'empty'
+    } else if (res && typeof res === 'object') {
+      const payload = res as { state: AutofillState; credentials: CredentialPromptItem[] }
+      state = payload.state
+      creds = payload.credentials || []
+    }
+  } catch {
+    return
+  }
+
+  // A newer focus event superseded this lookup, or focus already moved on.
+  if (mySeq !== fetchSeq) return
+  if (document.activeElement !== input && !input.matches(':focus')) return
+
+  autofillState = state
+
+  // Signup-style fields offer a generator even with nothing saved. A locked
+  // vault shows a single unlock hint so the feature isn't silently missing.
+  const showGenerator =
+    isPass && state !== 'locked' && (creds.length === 0 || input.autocomplete === 'new-password')
+  const hasSomethingToShow = creds.length > 0 || showGenerator || state === 'locked'
+  if (!hasSomethingToShow) return
+
+  buildAutofillBox(input, creds, showGenerator)
+}
+
+// Keep the dropdown anchored while scrolling / resizing instead of leaving it
+// floating at a stale position.
+function repositionAutofillBox () {
+  if (!autofillBox || !activeField || !autofillBox.isConnected) return
+  const rect = activeField.getBoundingClientRect()
+  const top = Math.min(window.innerHeight - 16, rect.bottom + 4)
+  autofillBox.style.left = `${Math.max(8, Math.min(rect.left, window.innerWidth - 264))}px`
+  autofillBox.style.top = `${top}px`
+  autofillBox.style.maxHeight = `${Math.max(60, window.innerHeight - top - 12)}px`
 }
 
 document.addEventListener(
   'focusin',
   (e) => {
-    void showAutofillForInput(e.target as HTMLInputElement | null)
+    void showAutofillForInput(e)
   },
   true
 )
@@ -285,9 +448,10 @@ document.addEventListener(
 document.addEventListener(
   'click',
   (e) => {
-    const target = e.target as HTMLInputElement | null
-    if (target && target.tagName === 'INPUT' && document.activeElement === target && !autofillBox) {
-      void showAutofillForInput(target)
+    // Clicking an already-focused field (or one hydrated after focus) re-opens.
+    const input = classifyField(e)
+    if (input && (document.activeElement === input || input.matches(':focus')) && !autofillBox) {
+      void showAutofillForInput(e)
     }
   },
   true
@@ -302,6 +466,9 @@ document.addEventListener(
   true
 )
 
+window.addEventListener('scroll', repositionAutofillBox, { passive: true, capture: true })
+window.addEventListener('resize', repositionAutofillBox, { passive: true })
+
 // 5. CR-11: Detect form submit with password field and offer to save to Vault
 document.addEventListener(
   'submit',
@@ -310,9 +477,7 @@ document.addEventListener(
     if (!form) return
     const passField = form.querySelector<HTMLInputElement>('input[type="password"]')
     if (!passField || !passField.value) return
-    const userField = form.querySelector<HTMLInputElement>(
-      'input[type="email"], input[autocomplete="username"], input[name*="user" i], input[name*="email" i], input[type="text"]'
-    )
+    const userField = form.querySelector<HTMLInputElement>(FILL_USER_SELECTOR)
     ipcRenderer.send('vault:offerSave', {
       username: userField?.value?.trim() || '',
       password: passField.value

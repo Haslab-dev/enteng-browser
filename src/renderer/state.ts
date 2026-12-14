@@ -14,6 +14,7 @@ import {
   VaultDetail,
   VaultListItem
 } from '../shared/types'
+import { showSolidToast } from './solid/store'
 
 declare global {
   interface Window {
@@ -128,6 +129,7 @@ declare global {
       closePeek: () => void
       expandPeek: () => void
       setOverlayOpen: (open: boolean) => void
+      liveResizeSidebar: (width: number) => void
       setScratchpadSplit: (open: boolean) => void
       readScratchpad: () => Promise<string>
       writeScratchpad: (text: string) => Promise<void>
@@ -184,14 +186,8 @@ export const ui = {
   favHideTimer: null as ReturnType<typeof setTimeout> | null
 }
 
-let toastTimer: ReturnType<typeof setTimeout> | null = null
-
 export function showToast (msg: string): void {
-  const toastEl = $<HTMLElement>('toast')
-  toastEl.textContent = msg
-  toastEl.classList.remove('hidden')
-  if (toastTimer) clearTimeout(toastTimer)
-  toastTimer = setTimeout(() => toastEl.classList.add('hidden'), 2200)
+  showSolidToast(msg)
 }
 
 export function syncOverlays (): void {

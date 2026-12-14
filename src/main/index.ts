@@ -308,9 +308,25 @@ app.whenReady().then(async () => {
   }
 })
 
-app.on('before-quit', () => {
+let isQuitting = false
+
+app.on('before-quit', (event) => {
+  if (isQuitting) return
+  isQuitting = true
   services?.syncMgr.stop()
+  if (services) {
+    event.preventDefault()
+    void services.sessionMgr.flushAllPersistentSessions().finally(() => {
+      app.quit()
+    })
+  }
 })
+
+for (const sig of ['SIGINT', 'SIGTERM'] as const) {
+  process.on(sig, () => {
+    app.quit()
+  })
+}
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') {

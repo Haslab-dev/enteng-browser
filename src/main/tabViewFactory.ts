@@ -20,6 +20,8 @@ export function createTabWebContentsView (
       preload: path.join(__dirname, '../preload/tabPreload.js'),
       contextIsolation: true,
       nodeIntegration: false,
+      // Run the preload in subframes too so autofill works inside login iframes.
+      nodeIntegrationInSubFrames: true,
       sandbox: true
     }
   })
@@ -57,6 +59,7 @@ export function createTabWebContentsView (
             preload: path.join(__dirname, '../preload/tabPreload.js'),
             contextIsolation: true,
             nodeIntegration: false,
+            nodeIntegrationInSubFrames: true,
             sandbox: true
           }
         }

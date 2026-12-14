@@ -186,6 +186,18 @@ export interface CredentialPromptItem {
   password: string
 }
 
+/**
+ * Result of a vault lookup for the focused page.
+ * `state` tells the preload whether autofill is usable, so it can surface an
+ * "unlock" hint instead of silently showing nothing.
+ */
+export type AutofillState = 'ready' | 'empty' | 'locked'
+
+export interface AutofillLookupResult {
+  state: AutofillState
+  credentials: CredentialPromptItem[]
+}
+
 export interface VaultListItem {
   id: string
   origin: string

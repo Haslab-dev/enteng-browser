@@ -1,36 +1,30 @@
+import { createEffect, createSignal } from 'solid-js'
 import { $, showToast, syncOverlays, ui } from '../state'
+import { activeTab, appState } from './store'
 
-const boostsPopoverEl = $<HTMLElement>('boosts-popover')
-const boostHostEl = $<HTMLElement>('boost-host')
-const boostDarkSwitchEl = $<HTMLButtonElement>('boost-dark-switch')
-const boostCssInputEl = $<HTMLTextAreaElement>('boost-css-input')
-
-const screenshotOverlayEl = $<HTMLElement>('screenshot-overlay')
-const screenshotBoxEl = $<HTMLElement>('screenshot-box')
-const screenshotDimsEl = $<HTMLElement>('screenshot-dims')
-const screenshotToastEl = $<HTMLElement>('screenshot-toast')
-const screenshotThumbEl = $<HTMLImageElement>('screenshot-thumb')
-const screenshotMetaEl = $<HTMLElement>('screenshot-meta')
+const [boostsOpen, setBoostsOpen] = createSignal(false)
+const [activeBoostHost, setActiveBoostHost] = createSignal('')
+const [screenshotOpen, setScreenshotOpen] = createSignal(false)
+const [screenshotToastOpen, setScreenshotToastOpen] = createSignal(false)
 
 let boostCssTimer: ReturnType<typeof setTimeout> | null = null
-let activeBoostHost = ''
 let dragStart: { x: number; y: number } | null = null
 let dragCurrent: { x: number; y: number } | null = null
 
 export function activeHostname (): string | null {
-  const activeTab = ui.state?.tabs.find((t) => t.id === ui.state?.activeTabId)
-  if (!activeTab?.url || (!activeTab.url.startsWith('http://') && !activeTab.url.startsWith('https://'))) return null
+  const tab = activeTab()
+  if (!tab?.url || (!tab.url.startsWith('http://') && !tab.url.startsWith('https://'))) return null
   try {
-    return new URL(activeTab.url).hostname.toLowerCase()
+    return new URL(tab.url).hostname.toLowerCase()
   } catch {
     return null
   }
 }
 
 export function closeBoostsPopover (): void {
-  if (!ui.boostsPopoverOpen) return
+  if (!ui.boostsPopoverOpen && !boostsOpen()) return
   ui.boostsPopoverOpen = false
-  boostsPopoverEl.classList.add('hidden')
+  setBoostsOpen(false)
   syncOverlays()
 }
 
@@ -44,9 +38,13 @@ export function toggleBoostsPopover (): void {
     showToast('Open a website to use Page Boosts')
     return
   }
-  activeBoostHost = host
-  const rule = ui.state?.siteBoosts?.[host] || {}
-  boostHostEl.textContent = host
+  setActiveBoostHost(host)
+  const rule = appState()?.siteBoosts?.[host] || {}
+  const boostDarkSwitchEl = $<HTMLButtonElement>('boost-dark-switch')
+  const boostCssInputEl = $<HTMLTextAreaElement>('boost-css-input')
+  const boostsPopoverEl = $<HTMLElement>('boosts-popover')
+
+  $<HTMLElement>('boost-host').textContent = host
   const darkOn = Boolean(rule.darkFilter)
   boostDarkSwitchEl.classList.toggle('on', darkOn)
   boostDarkSwitchEl.setAttribute('aria-checked', String(darkOn))
@@ -54,37 +52,38 @@ export function toggleBoostsPopover (): void {
 
   const anchor = $('btn-boost').getBoundingClientRect()
   boostsPopoverEl.style.left = `${Math.max(12, Math.min(anchor.right - 310, window.innerWidth - 322))}px`
-  boostsPopoverEl.classList.remove('hidden')
   ui.boostsPopoverOpen = true
+  setBoostsOpen(true)
   syncOverlays()
 }
 
 function emitBoostUpdate (): void {
-  if (!activeBoostHost) return
-  const darkFilter = boostDarkSwitchEl.classList.contains('on')
-  const css = boostCssInputEl.value
-  window.enteng.updateBoost(activeBoostHost, { darkFilter, css })
+  const host = activeBoostHost()
+  if (!host) return
+  const darkFilter = $<HTMLButtonElement>('boost-dark-switch').classList.contains('on')
+  const css = $<HTMLTextAreaElement>('boost-css-input').value
+  window.enteng.updateBoost(host, { darkFilter, css })
 }
 
 export function closeAreaScreenshot (): void {
-  if (!ui.screenshotOpen) return
+  if (!ui.screenshotOpen && !screenshotOpen()) return
   dragStart = null
   dragCurrent = null
   ui.screenshotOpen = false
-  screenshotOverlayEl.classList.add('hidden')
-  screenshotBoxEl.classList.add('hidden')
+  setScreenshotOpen(false)
+  $<HTMLElement>('screenshot-box').classList.add('hidden')
   syncOverlays()
 }
 
 export function hideScreenshotToast (): void {
-  if (!ui.screenshotToastOpen) return
+  if (!ui.screenshotToastOpen && !screenshotToastOpen()) return
   ui.screenshotToastOpen = false
-  screenshotToastEl.classList.add('hidden')
+  setScreenshotToastOpen(false)
   syncOverlays()
 }
 
 export function startAreaScreenshot (): void {
-  if (!ui.state?.activeTabId) {
+  if (!appState()?.activeTabId) {
     showToast('Open a tab first to capture screenshot')
     return
   }
@@ -92,15 +91,17 @@ export function startAreaScreenshot (): void {
   hideScreenshotToast()
   dragStart = null
   dragCurrent = null
-  screenshotBoxEl.classList.add('hidden')
-  screenshotDimsEl.textContent = 'Drag to select area (Esc to cancel)'
-  screenshotOverlayEl.classList.remove('hidden')
+  $<HTMLElement>('screenshot-box').classList.add('hidden')
+  $<HTMLElement>('screenshot-dims').textContent = 'Drag to select area (Esc to cancel)'
   ui.screenshotOpen = true
+  setScreenshotOpen(true)
   syncOverlays()
 }
 
 function updateSelectionBox (): void {
   if (!dragStart || !dragCurrent) return
+  const screenshotBoxEl = $<HTMLElement>('screenshot-box')
+  const screenshotDimsEl = $<HTMLElement>('screenshot-dims')
   const x = Math.min(dragStart.x, dragCurrent.x)
   const y = Math.min(dragStart.y, dragCurrent.y)
   const w = Math.abs(dragCurrent.x - dragStart.x)
@@ -113,7 +114,20 @@ function updateSelectionBox (): void {
   screenshotDimsEl.textContent = `${Math.round(w)} × ${Math.round(h)}`
 }
 
-export function bindCaptureEvents (): void {
+export function mountCaptureSolid (): void {
+  const boostsPopoverEl = $<HTMLElement>('boosts-popover')
+  const boostDarkSwitchEl = $<HTMLButtonElement>('boost-dark-switch')
+  const boostCssInputEl = $<HTMLTextAreaElement>('boost-css-input')
+  const screenshotOverlayEl = $<HTMLElement>('screenshot-overlay')
+  const screenshotToastEl = $<HTMLElement>('screenshot-toast')
+  const screenshotThumbEl = $<HTMLImageElement>('screenshot-thumb')
+  const screenshotMetaEl = $<HTMLElement>('screenshot-meta')
+
+  // Reactively toggle visibility of capture overlays
+  createEffect(() => boostsPopoverEl.classList.toggle('hidden', !boostsOpen()))
+  createEffect(() => screenshotOverlayEl.classList.toggle('hidden', !screenshotOpen()))
+  createEffect(() => screenshotToastEl.classList.toggle('hidden', !screenshotToastOpen()))
+
   boostDarkSwitchEl.onclick = () => {
     const next = !boostDarkSwitchEl.classList.contains('on')
     boostDarkSwitchEl.classList.toggle('on', next)
@@ -129,7 +143,7 @@ export function bindCaptureEvents (): void {
     boostDarkSwitchEl.setAttribute('aria-checked', 'false')
     boostCssInputEl.value = ''
     emitBoostUpdate()
-    showToast(`Reset Boosts for ${activeBoostHost}`)
+    showToast(`Reset Boosts for ${activeBoostHost()}`)
   }
 
   screenshotOverlayEl.onmousedown = (e) => {
@@ -161,14 +175,14 @@ export function bindCaptureEvents (): void {
     screenshotThumbEl.src = res.dataUrl
     screenshotMetaEl.textContent = `Copied (${res.width}×${res.height})`
     ui.screenshotToastOpen = true
-    screenshotToastEl.classList.remove('hidden')
+    setScreenshotToastOpen(true)
     syncOverlays()
   }
 
   $('screenshot-save-btn').onclick = async () => {
     const savedPath = await window.enteng.saveScreenshotPng()
     hideScreenshotToast()
-    showToast(savedPath ? `Saved to Downloads` : 'Nothing to save')
+    showToast(savedPath ? 'Saved to Downloads' : 'Nothing to save')
   }
   $('screenshot-close-btn').onclick = () => hideScreenshotToast()
 }

@@ -1,7 +1,7 @@
 {
   "name": "enteng",
   "productName": "Enteng",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Lightweight Arc/Dia-inspired browser with aggressive memory management",
   "main": "dist/main/index.js",
   "build": {
@@ -66,7 +66,7 @@
   },
   "scripts": {
     "build:main": "tsc -p tsconfig.json",
-    "build:ui": "bun build src/renderer/app.ts src/renderer/little.ts --outdir dist/renderer --target browser",
+    "build:ui": "bun run scripts/build-ui.mjs",
     "build": "bun run build:main && bun run build:ui",
     "package": "bun run build && ./node_modules/.bin/electron-builder --mac dmg",
     "package:dir": "bun run build && ./node_modules/.bin/electron-builder --mac dir",
@@ -75,15 +75,19 @@
     "install:mac": "bash scripts/install-mac.sh",
     "start": "bun run build && electron .",
     "dev": "bun run build && electron . --dev",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.ui.json --noEmit",
     "verify:platform": "electron scripts/verify-platform.cjs",
     "verify": "bun run typecheck && bun run build && bun run verify:platform"
   },
   "dependencies": {
-    "@ghostery/adblocker-electron": "latest"
+    "@ghostery/adblocker-electron": "latest",
+    "solid-js": "^1.9.11"
   },
   "devDependencies": {
+    "@babel/core": "^8.1.7",
+    "@babel/preset-typescript": "^8.1.5",
     "@types/node": "^22.10.0",
+    "babel-preset-solid": "^1.9.19",
     "electron": "45.3.2",
     "electron-builder": "^26.18.0",
     "typescript": "^5.7.2"

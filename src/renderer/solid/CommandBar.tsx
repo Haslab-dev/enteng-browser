@@ -1,19 +1,22 @@
-import { HistoryEntry } from '../../shared/types'
-import { $, CommandCandidate, displayHostFromUrl, escapeHTML, showToast, syncOverlays, ui } from '../state'
-import { evaluateCommandQuery } from './calculator'
-import { startAreaScreenshot, toggleBoostsPopover } from './capture'
-import { closeHistoryView, openHistoryView, toggleDownloadsDrawer, toggleReaderMode } from './overlays'
-import { openSettingsModal, closeSettingsModal } from './settings'
-import { closeSidebarPeekImmediate, closeSpacePopover, hideFavPreviewImmediate } from './sidebar'
-import { openSavePresetModal, openScratchpad } from './workspaceExtra'
+import { createMemo, createSignal, For, Show } from 'solid-js'
+import { render as solidRender } from 'solid-js/web'
+import type { HistoryEntry } from '../../shared/types'
+import { evaluateCommandQuery } from '../features/calculator'
+import { startAreaScreenshot, toggleBoostsPopover } from './Capture'
+import { closeHistoryView, openHistoryView, toggleDownloadsDrawer, toggleReaderMode } from './Overlays'
+import { closeSettingsModal, openSettingsModal } from './Settings'
+import { $, displayHostFromUrl, showToast, syncOverlays, ui } from '../state'
+import type { CommandCandidate } from '../state'
+import { hideFavPreviewImmediate } from './Favorites'
+import { closeSidebarPeekImmediate, closeSpacePopover } from './Sidebar'
+import { appState } from './store'
+import { openSavePresetModal, openScratchpad } from './WorkspaceExtra'
 
-const cmdOverlayEl = $<HTMLElement>('cmd-overlay')
-const cmdInputEl = $<HTMLInputElement>('cmd-input')
-const cmdResultsEl = $<HTMLElement>('cmd-results')
+const [cmdQuery, setCmdQuery] = createSignal('')
+const [cmdSelectedIndex, setCmdSelectedIndex] = createSignal(0)
+const [historyMatches, setHistoryMatches] = createSignal<HistoryEntry[]>([])
+const [searchSuggestMatches, setSearchSuggestMatches] = createSignal<string[]>([])
 
-let cmdSelectedIndex = 0
-let historyMatches: HistoryEntry[] = []
-let searchSuggestMatches: string[] = []
 let suggestTimer: ReturnType<typeof setTimeout> | null = null
 let suggestSeq = 0
 
@@ -23,10 +26,12 @@ export function openCommandBar (): void {
   closeSpacePopover()
   hideFavPreviewImmediate()
   ui.commandBarOpen = true
-  cmdSelectedIndex = 0
-  searchSuggestMatches = []
-  cmdOverlayEl.classList.remove('hidden')
+  setCmdSelectedIndex(0)
+  setSearchSuggestMatches([])
+  setCmdQuery('')
+  const cmdInputEl = $<HTMLInputElement>('cmd-input')
   cmdInputEl.value = ''
+  $<HTMLElement>('cmd-overlay').classList.remove('hidden')
   void refreshCommandHistory('')
   syncOverlays()
   cmdInputEl.focus()
@@ -38,35 +43,33 @@ export function closeCommandBar (): void {
     clearTimeout(suggestTimer)
     suggestTimer = null
   }
-  cmdOverlayEl.classList.add('hidden')
+  $<HTMLElement>('cmd-overlay').classList.add('hidden')
   syncOverlays()
 }
 
 async function refreshCommandHistory (q: string): Promise<void> {
-  historyMatches = await window.enteng.searchHistory(q, 12)
-  renderCommandResults()
+  const rows = await window.enteng.searchHistory(q, 12)
+  setHistoryMatches(rows)
 }
 
 function scheduleSearchSuggestions (q: string): void {
   if (suggestTimer) clearTimeout(suggestTimer)
   const clean = q.trim()
   if (!clean || clean.startsWith('>') || clean.includes('://') || evaluateCommandQuery(clean)) {
-    searchSuggestMatches = []
-    renderCommandResults()
+    setSearchSuggestMatches([])
     return
   }
   const seq = ++suggestSeq
   suggestTimer = setTimeout(async () => {
     const results = await window.enteng.searchSuggestions(clean)
     if (seq !== suggestSeq || !ui.commandBarOpen) return
-    searchSuggestMatches = results
-    renderCommandResults()
+    setSearchSuggestMatches(results)
   }, 200)
 }
 
-function getCommandCandidates (): CommandCandidate[] {
-  const s = ui.state
-  const q = cmdInputEl.value.trim()
+const commandCandidates = createMemo<CommandCandidate[]>(() => {
+  const s = appState()
+  const q = cmdQuery().trim()
   const isActionPrefix = q.startsWith('>')
   const lower = (isActionPrefix ? q.slice(1) : q).trim().toLowerCase()
   const items: CommandCandidate[] = []
@@ -96,8 +99,8 @@ function getCommandCandidates (): CommandCandidate[] {
     })
   }
 
-  if (!isActionPrefix && searchSuggestMatches.length > 0) {
-    for (const sug of searchSuggestMatches) {
+  if (!isActionPrefix) {
+    for (const sug of searchSuggestMatches()) {
       if (sug.toLowerCase() !== q.toLowerCase()) {
         items.push({
           group: 'Search Suggestions',
@@ -139,7 +142,7 @@ function getCommandCandidates (): CommandCandidate[] {
         })
       }
     }
-    for (const h of historyMatches) {
+    for (const h of historyMatches()) {
       if (!items.some((x) => x.sub === h.url)) {
         items.push({
           group: 'History',
@@ -214,7 +217,7 @@ function getCommandCandidates (): CommandCandidate[] {
       sub: 'Preset',
       run: () => openSavePresetModal()
     },
-    ...((s?.presets || []).map((p) => ({
+    ...(s?.presets || []).map((p) => ({
       group: 'Quick Actions',
       label: `Load Preset: ${p.name}`,
       sub: `${p.tabs.length} tab(s)`,
@@ -222,7 +225,7 @@ function getCommandCandidates (): CommandCandidate[] {
         closeHistoryView()
         window.enteng.loadPreset(p.id)
       }
-    }))),
+    })),
     { group: 'Quick Actions', label: 'Mute / Unmute Active Tab', sub: 'Audio', run: () => window.enteng.toggleMute() },
     { group: 'Quick Actions', label: 'Sleep All Idle Tabs', sub: '⌘⇧S', run: () => window.enteng.sleepAllIdle() },
     { group: 'Quick Actions', label: 'Open Downloads', sub: '⌘⇧J', run: () => toggleDownloadsDrawer(true) },
@@ -247,62 +250,67 @@ function getCommandCandidates (): CommandCandidate[] {
     }
   }
   return items.slice(0, 16)
+})
+
+function CommandResults () {
+  const candidates = commandCandidates
+  return (
+    <For each={candidates()}>
+      {(item, idx) => {
+        const showHeader = () => idx() === 0 || candidates()[idx() - 1]?.group !== item.group
+        return (
+          <>
+            <Show when={showHeader()}>
+              <div class="cmd-section">{item.group}</div>
+            </Show>
+            <button
+              class={`cmd-item${idx() === cmdSelectedIndex() ? ' selected' : ''}`}
+              onClick={() => {
+                closeCommandBar()
+                item.run()
+              }}
+            >
+              <span>{item.label}</span>
+              <span class="cmd-item-sub">{item.sub}</span>
+            </button>
+          </>
+        )
+      }}
+    </For>
+  )
 }
 
-function renderCommandResults (): void {
-  const candidates = getCommandCandidates()
-  if (cmdSelectedIndex >= candidates.length) cmdSelectedIndex = 0
+export function mountCommandBarSolid (): void {
+  const cmdOverlayEl = $<HTMLElement>('cmd-overlay')
+  const cmdInputEl = $<HTMLInputElement>('cmd-input')
+  const cmdResultsEl = $<HTMLElement>('cmd-results')
+
   cmdResultsEl.innerHTML = ''
+  solidRender(() => <CommandResults />, cmdResultsEl)
 
-  let lastGroup = ''
-  candidates.forEach((item, idx) => {
-    if (item.group !== lastGroup) {
-      lastGroup = item.group
-      const hdr = document.createElement('div')
-      hdr.className = 'cmd-section'
-      hdr.textContent = lastGroup
-      cmdResultsEl.appendChild(hdr)
-    }
-    const btn = document.createElement('button')
-    btn.className = `cmd-item${idx === cmdSelectedIndex ? ' selected' : ''}`
-    btn.innerHTML = `<span>${escapeHTML(item.label)}</span><span class="cmd-item-sub">${escapeHTML(item.sub)}</span>`
-    btn.onclick = () => {
-      closeCommandBar()
-      item.run()
-    }
-    cmdResultsEl.appendChild(btn)
-  })
-}
-
-export function bindCommandBarEvents (): void {
   cmdOverlayEl.onclick = (e) => {
     if (e.target === cmdOverlayEl) closeCommandBar()
   }
   cmdInputEl.oninput = () => {
-    cmdSelectedIndex = 0
-    const val = cmdInputEl.value.trim()
-    void refreshCommandHistory(val)
-    scheduleSearchSuggestions(val)
+    setCmdSelectedIndex(0)
+    const val = cmdInputEl.value
+    setCmdQuery(val)
+    void refreshCommandHistory(val.trim())
+    scheduleSearchSuggestions(val.trim())
   }
   cmdInputEl.onkeydown = (e) => {
-    const candidates = getCommandCandidates()
+    const candidates = commandCandidates()
     if (e.key === 'Escape') {
       closeCommandBar()
     } else if (e.key === 'ArrowDown') {
       e.preventDefault()
-      if (candidates.length > 0) {
-        cmdSelectedIndex = (cmdSelectedIndex + 1) % candidates.length
-        renderCommandResults()
-      }
+      if (candidates.length > 0) setCmdSelectedIndex((cmdSelectedIndex() + 1) % candidates.length)
     } else if (e.key === 'ArrowUp') {
       e.preventDefault()
-      if (candidates.length > 0) {
-        cmdSelectedIndex = (cmdSelectedIndex - 1 + candidates.length) % candidates.length
-        renderCommandResults()
-      }
+      if (candidates.length > 0) setCmdSelectedIndex((cmdSelectedIndex() - 1 + candidates.length) % candidates.length)
     } else if (e.key === 'Enter') {
       e.preventDefault()
-      const chosen = candidates[cmdSelectedIndex]
+      const chosen = candidates[cmdSelectedIndex()]
       if (chosen) {
         closeCommandBar()
         chosen.run()

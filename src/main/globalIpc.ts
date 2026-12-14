@@ -1,6 +1,6 @@
-import { app, dialog, ipcMain, shell } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron'
 import * as fs from 'fs'
-import { BrowserSettings, ClearBrowsingDataOptions, ShortcutItem, SiteBoostRule, Space, TabState } from '../shared/types'
+import { AutofillLookupResult, BrowserSettings, ClearBrowsingDataOptions, ShortcutItem, SiteBoostRule, Space, TabState } from '../shared/types'
 import { applySiteBoostToWebContents } from './boostsHelper'
 import { BrowserWindowController, SharedServices } from './browserTypes'
 import { hostFromUrl, shortTitleFromURL } from './contentTools'
@@ -318,23 +318,44 @@ function registerVaultAndImportIPC (services: SharedServices, resolveBm: Resolve
     })
     if (pick.canceled || pick.filePaths.length === 0) return { imported: 0 }
     const content = fs.readFileSync(pick.filePaths[0], 'utf-8')
-    const imported = services.vault.importCSV(content)
+    const imported = await services.vault.importCSV(content)
     bm?.emitStatePublic()
     services.broadcastShared(bm?.windowId)
     return { imported }
   })
-  ipcMain.handle('vault:getForPage', (e) => services.vault.getCredentialsForURL(e.sender.getURL()))
+  ipcMain.handle('vault:getForPage', async (e): Promise<AutofillLookupResult> => {
+    // Subframe preloads (nodeIntegrationInSubFrames) send from the focused
+    // frame; fall back to the top frame when senderFrame is unavailable.
+    let pageUrl = e.sender.getURL()
+    try {
+      const frameUrl = e.senderFrame?.url
+      if (frameUrl) pageUrl = frameUrl
+    } catch {
+      // frame already navigated/destroyed — keep the top-frame URL
+    }
+    const mode = services.vault.getMode()
+    if (mode === 'e2ee-locked') return { state: 'locked', credentials: [] }
+    const credentials = await services.vault.getCredentialsForURL(pageUrl)
+    return { state: credentials.length > 0 ? 'ready' : 'empty', credentials }
+  })
   ipcMain.handle('vault:list', (_e, query: string) => services.vault.listAll(query))
   ipcMain.handle('vault:getDetail', (_e, id: string) => services.vault.getDetail(id))
-  ipcMain.handle('vault:setupMasterPassword', (e, pw: string) => {
-    const res = services.vault.setupMasterPassword(pw)
+  ipcMain.on('vault:openUI', (e) => {
+    const bm = resolveBm(e.sender.id)
+    if (!bm) return
+    const mode = services.vault.getMode()
+    // Land on the vault tab; settings.ts turns this into the unlock prompt.
+    bm.sendShortcut('shortcut:settings', { tab: 'vault', mode })
+  })
+  ipcMain.handle('vault:setupMasterPassword', async (e, pw: string) => {
+    const res = await services.vault.setupMasterPassword(pw)
     const bm = resolveBm(e.sender.id)
     bm?.emitStatePublic()
     services.broadcastShared(bm?.windowId)
     return res
   })
-  ipcMain.handle('vault:unlockMasterPassword', (e, pw: string) => {
-    const ok = services.vault.unlockMasterPassword(pw)
+  ipcMain.handle('vault:unlockMasterPassword', async (e, pw: string) => {
+    const ok = await services.vault.unlockMasterPassword(pw)
     const bm = resolveBm(e.sender.id)
     bm?.emitStatePublic()
     services.broadcastShared(bm?.windowId)
@@ -371,8 +392,14 @@ function registerVaultAndImportIPC (services: SharedServices, resolveBm: Resolve
   })
   ipcMain.handle(
     'vault:save',
-    (e, payload: { id: string | null; origin: string; username: string; password: string; note?: string }) => {
-      const res = services.vault.upsertCredential(payload.id, payload.origin, payload.username, payload.password, payload.note)
+    async (e, payload: { id: string | null; origin: string; username: string; password: string; note?: string }) => {
+      const res = await services.vault.upsertCredential(
+        payload.id,
+        payload.origin,
+        payload.username,
+        payload.password,
+        payload.note
+      )
       const bm = resolveBm(e.sender.id)
       bm?.emitStatePublic()
       services.broadcastShared(bm?.windowId)
@@ -386,7 +413,7 @@ function registerVaultAndImportIPC (services: SharedServices, resolveBm: Resolve
     services.broadcastShared(bm?.windowId)
     return ok
   })
-  ipcMain.on('vault:offerSave', (e, payload: { username: string; password: string }) => {
+  ipcMain.on('vault:offerSave', async (e, payload: { username: string; password: string }) => {
     const bm = resolveBm(e.sender.id)
     if (!bm || bm.isPrivate) return
     const pageUrl = e.sender.getURL()
@@ -394,13 +421,13 @@ function registerVaultAndImportIPC (services: SharedServices, resolveBm: Resolve
     const host = hostFromUrl(pageUrl)
     if (!origin || !host || !payload?.password) return
     if (services.shared.neverSaveOrigins.includes(origin)) return
-    if (services.vault.hasExactCredential(pageUrl, payload.username, payload.password)) return
+    if (await services.vault.hasExactCredential(pageUrl, payload.username, payload.password)) return
     bm.pendingSaveCredential = {
       origin: pageUrl,
       host,
       username: payload.username,
       password: payload.password,
-      isUpdate: services.vault.hasDifferentPasswordForUser(pageUrl, payload.username, payload.password)
+      isUpdate: await services.vault.hasDifferentPasswordForUser(pageUrl, payload.username, payload.password)
     }
     bm.emitStatePublic()
   })
@@ -414,13 +441,13 @@ function registerVaultAndImportIPC (services: SharedServices, resolveBm: Resolve
     bm.pendingSaveCredential = null
     bm.persistAndEmit()
   })
-  ipcMain.on('vault:confirmSave', (e, override?: { origin?: string; username?: string; password?: string }) => {
+  ipcMain.on('vault:confirmSave', async (e, override?: { origin?: string; username?: string; password?: string }) => {
     const bm = resolveBm(e.sender.id)
     if (!bm || !bm.pendingSaveCredential) return
     const origin = override?.origin?.trim() || bm.pendingSaveCredential.origin
     const username = override?.username !== undefined ? override.username.trim() : bm.pendingSaveCredential.username
     const password = override?.password || bm.pendingSaveCredential.password
-    services.vault.saveCredential(origin, username, password)
+    await services.vault.saveCredential(origin, username, password)
     bm.pendingSaveCredential = null
     bm.emitStatePublic()
     services.broadcastShared(bm.windowId)

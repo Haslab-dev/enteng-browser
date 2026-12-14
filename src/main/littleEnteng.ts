@@ -112,6 +112,7 @@ export async function openLittleEntengWindow (
       preload: path.join(__dirname, '../preload/tabPreload.js'),
       contextIsolation: true,
       nodeIntegration: false,
+      nodeIntegrationInSubFrames: true,
       sandbox: true
     }
   })

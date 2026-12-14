@@ -1,84 +1,62 @@
 import { AppStateSnapshot, BloatWarning, MemoryStats } from '../shared/types'
-import { bindCaptureEvents, closeAreaScreenshot, closeBoostsPopover, startAreaScreenshot } from './features/capture'
-import { bindCommandBarEvents, closeCommandBar, openCommandBar } from './features/commandBar'
+import { tablerIcon } from './icons'
+import { closeAreaScreenshot, closeBoostsPopover, mountCaptureSolid, startAreaScreenshot } from './solid/Capture'
+import { closeCommandBar, mountCommandBarSolid, openCommandBar } from './solid/CommandBar'
+import { mountSolidShell } from './solid/mount'
 import {
-  bindOverlayEvents,
   closeFindBar,
   closeHistoryView,
   closeReaderMode,
+  mountOverlaysSolid,
   openFindBar,
   openHistoryView,
-  renderDownloadsDrawer,
   toggleDownloadsDrawer,
   toggleReaderMode,
   updateDownloadProgressUI
-} from './features/overlays'
-import { bindSettingsEvents, closeSettingsModal, openSettingsModal, renderSettingsState } from './features/settings'
-import { bindSidebarEvents, closeSpacePopover, openSidebarPeek, renderSidebarAndSpaces } from './features/sidebar'
-import { initSidebarResize } from './features/sidebarResize'
-import { bindToolbarEvents, closeSslPopover, focusActiveAddressBar, renderToolbars } from './features/toolbar'
+} from './solid/Overlays'
+import { closeSettingsModal, mountSettingsSolid, openSettingsModal } from './solid/Settings'
+import { closeSpacePopover, mountSidebarSolid, openSidebarPeek, triggerFolderRename } from './solid/Sidebar'
+import { setActiveBloatWarning, setAppState, setMemoryStats } from './solid/store'
+import { closeSslPopover, focusActiveAddressBar, mountToolbarSolid } from './solid/Toolbar'
 import {
-  bindWorkspaceExtraEvents,
   cancelMruSwitcher,
   closeSavePresetModal,
   closeScratchpad,
   commitMruSwitcher,
+  mountWorkspaceExtraSolid,
   stepMruSwitcher
-} from './features/workspaceExtra'
-import { tablerIcon } from './icons'
-import { $, showToast, syncOverlays, ui } from './state'
+} from './solid/WorkspaceExtra'
+import { initSidebarResize } from './features/sidebarResize'
+import { $, SettingsTabKey, showToast, syncOverlays, ui } from './state'
 
 const ramTextEl = $<HTMLElement>('ram-text')
 const setMemSummaryEl = $<HTMLElement>('set-mem-summary')
 const peekOverlayEl = $<HTMLElement>('peek-overlay')
 const peekUrlEl = $<HTMLElement>('peek-url')
 const permPopoverEl = $<HTMLElement>('perm-popover')
-// CR-2026.12-PLATFORM-01 WS-02: crash / hang recovery overlay
 const crashOverlayEl = $<HTMLElement>('crash-overlay')
-const crashTitleEl = $<HTMLElement>('crash-title')
-const crashDescEl = $<HTMLElement>('crash-desc')
-const crashReloadBtn = $<HTMLButtonElement>('crash-reload-btn')
-const crashCloseBtn = $<HTMLButtonElement>('crash-close-btn')
-
-// CR-2026.12-PLATFORM-01 WS-02: recovery actions for a dead/frozen tab.
-crashReloadBtn.onclick = () => {
-  const tabId = ui.state?.activeTabId
-  if (tabId) window.enteng.reload(tabId)
-}
-crashCloseBtn.onclick = () => {
-  const tabId = ui.state?.activeTabId
-  if (tabId) window.enteng.closeTab(tabId)
-}
 const permPopTitleEl = $<HTMLElement>('perm-pop-title')
 const permRememberChkEl = $<HTMLInputElement>('perm-remember-chk')
 const emptySearchFormEl = $<HTMLFormElement>('empty-search-form')
 const emptySearchInputEl = $<HTMLInputElement>('empty-search-input')
 const bloatToastEl = $<HTMLElement>('bloat-toast')
-const bloatToastMsgEl = $<HTMLElement>('bloat-toast-msg')
-let activeBloatWarning: BloatWarning | null = null
+const toastEl = $<HTMLElement>('toast')
 
-function hideBloatToast (): void {
-  activeBloatWarning = null
-  ui.bloatToastOpen = false
-  bloatToastEl.classList.add('hidden')
-  syncOverlays()
-}
+mountSolidShell({
+  crashOverlayEl,
+  bloatToastEl,
+  toastEl,
+  ramTextEl,
+  setMemSummaryEl
+})
 
 function showBloatWarning (warn: BloatWarning): void {
-  activeBloatWarning = warn
-  bloatToastMsgEl.textContent =
-    warn.reason === 'cpu'
-      ? `"${warn.title}" is sustaining ${warn.cpuPercent}% CPU (${warn.memoryMB} MB RAM)`
-      : `"${warn.title}" is using ${warn.memoryMB} MB RAM`
-  ui.bloatToastOpen = true
-  bloatToastEl.classList.remove('hidden')
-  syncOverlays()
+  setActiveBloatWarning(warn)
 }
 
 function updateMemoryUI (mem: MemoryStats): void {
   if (ui.state) ui.state.memory = mem
-  ramTextEl.textContent = `${mem.activeTabs}/${mem.activeTabs + mem.sleepingTabs} · ${mem.totalMemoryMB}M`
-  setMemSummaryEl.textContent = `${mem.activeTabs} active · ${mem.sleepingTabs} sleeping · ${mem.totalMemoryMB} MB total`
+  setMemoryStats(mem)
 }
 
 function applyTheme (s: AppStateSnapshot): void {
@@ -92,6 +70,7 @@ function applyTheme (s: AppStateSnapshot): void {
 
 function render (s: AppStateSnapshot): void {
   ui.state = s
+  setAppState(s)
   applyTheme(s)
   if (ui.readerOpen && s.activeTabId !== ui.readerTabId) {
     closeReaderMode()
@@ -100,28 +79,11 @@ function render (s: AppStateSnapshot): void {
   const activeTab = s.tabs.find((t) => t.id === s.activeTabId)
   const splitTab = s.splitTabId && s.splitTabId !== s.activeTabId ? s.tabs.find((t) => t.id === s.splitTabId) : undefined
 
-  // CR-2026.12-PLATFORM-01 WS-02: show the recovery card when the active tab's
-  // renderer died or froze, instead of leaving an unexplained blank view.
-  if (activeTab && (activeTab.crashed || activeTab.unresponsive)) {
-    crashTitleEl.textContent = activeTab.crashed
-      ? 'This page stopped working'
-      : 'This page is not responding'
-    crashDescEl.textContent = activeTab.crashed
-      ? `${activeTab.title || activeTab.url} crashed. Reload to try again.`
-      : `${activeTab.title || activeTab.url} is taking too long. You can reload it now.`
-    crashOverlayEl.classList.remove('hidden')
-  } else {
-    crashOverlayEl.classList.add('hidden')
-  }
-
   $<HTMLElement>('empty-view').classList.toggle(
     'hidden',
     Boolean(s.activeTabId) || ui.historyOpen || ui.readerOpen || ui.scratchpadMode === 'overlay'
   )
 
-  renderSidebarAndSpaces(s, render)
-  renderToolbars(s, activeTab, splitTab)
-  if (ui.settingsOpen) renderSettingsState(s) // CR-001: skip while modal is closed
   updateMemoryUI(s.memory)
 
   if (s.peekUrl) {
@@ -145,22 +107,19 @@ function render (s: AppStateSnapshot): void {
   const hasActiveDl = s.downloads.some((d) => d.state === 'progressing')
   $<HTMLElement>('dl-active-dot').classList.toggle('hidden', !hasActiveDl)
   $<HTMLElement>('downloads-bar').classList.add('hidden')
-  if (ui.downloadsDrawerOpen) {
-    renderDownloadsDrawer(s.downloads)
-  }
 
   syncOverlays()
 }
 
 /* ================= FEATURE EVENT WIRING ================= */
-bindSidebarEvents(openCommandBar)
+mountSidebarSolid(openCommandBar)
 initSidebarResize()
-bindToolbarEvents()
-bindCaptureEvents()
-bindCommandBarEvents()
-bindWorkspaceExtraEvents()
-bindSettingsEvents(closeCommandBar)
-bindOverlayEvents(
+mountToolbarSolid()
+mountCaptureSolid()
+mountCommandBarSolid()
+mountWorkspaceExtraSolid()
+mountSettingsSolid(closeCommandBar)
+mountOverlaysSolid(
   () => {
     if (ui.settingsOpen) closeSettingsModal()
     if (ui.commandBarOpen) closeCommandBar()
@@ -189,28 +148,6 @@ $('perm-block-btn').onclick = () => {
 }
 $('peek-close').onclick = () => window.enteng.closePeek()
 $('peek-expand').onclick = () => window.enteng.expandPeek()
-$('bloat-sleep-btn').onclick = () => {
-  if (!activeBloatWarning) return
-  const tabId = activeBloatWarning.tabId
-  hideBloatToast()
-  if (ui.state?.activeTabId === tabId) {
-    showToast('Switch away from active tab before sleeping')
-    return
-  }
-  window.enteng.sleepTab(tabId)
-  showToast('Tab slept to free RAM')
-}
-$('bloat-reload-btn').onclick = () => {
-  if (!activeBloatWarning) return
-  const tabId = activeBloatWarning.tabId
-  hideBloatToast()
-  window.enteng.reload(tabId)
-}
-$('bloat-ignore-btn').onclick = () => {
-  if (!activeBloatWarning) return
-  window.enteng.ignoreBloatTab(activeBloatWarning.tabId)
-  hideBloatToast()
-}
 peekOverlayEl.onclick = (e) => {
   if (e.target === peekOverlayEl) window.enteng.closePeek()
 }
@@ -328,7 +265,11 @@ window.addEventListener('blur', () => {
 window.enteng.onShortcut('shortcut:commandBar', () => openCommandBar())
 window.enteng.onShortcut('shortcut:mruStep', (reverse) => stepMruSwitcher(Boolean(reverse)))
 window.enteng.onShortcut('shortcut:mruCommit', () => commitMruSwitcher())
-window.enteng.onShortcut('shortcut:settings', () => void openSettingsModal('general', closeCommandBar))
+window.enteng.onShortcut('shortcut:settings', (payload) => {
+  const p = payload as { tab?: SettingsTabKey } | undefined
+  const tab: SettingsTabKey = p?.tab === 'vault' ? 'vault' : 'general'
+  void openSettingsModal(tab, closeCommandBar)
+})
 window.enteng.onShortcut('shortcut:history', () =>
   void openHistoryView(() => {
     if (ui.settingsOpen) closeSettingsModal()
@@ -367,8 +308,7 @@ window.enteng.onShortcut('shortcut:toast', (msg) => {
 })
 window.enteng.onShortcut('shortcut:renameFolder', (folderId) => {
   if (typeof folderId === 'string') {
-    ui.renamingFolderId = folderId
-    if (ui.state) render(ui.state)
+    triggerFolderRename(folderId)
   }
 })
 window.enteng.onShortcut('shortcut:leftEdgeHover', () => openSidebarPeek())

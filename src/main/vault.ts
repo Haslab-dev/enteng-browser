@@ -93,7 +93,7 @@ export class PasswordVault {
         const parsed = JSON.parse(raw) as VaultEncEnvelope
         if (parsed && parsed.version === 1 && parsed.salt && parsed.verifier && Array.isArray(parsed.items)) {
           this.envelope = parsed
-          this.tryAutoUnlockFromSafeStorage()
+          void this.tryAutoUnlockFromSafeStorage()
           return
         }
       } catch (err) {
@@ -109,28 +109,38 @@ export class PasswordVault {
     }
   }
 
-  private tryAutoUnlockFromSafeStorage (): void {
+  private async tryAutoUnlockFromSafeStorage (): Promise<void> {
     if (!this.envelope || !fs.existsSync(this.keyPath)) return
     try {
       const encoded = fs.readFileSync(this.keyPath, 'utf-8').trim()
       const buf = Buffer.from(encoded, 'base64')
-      const hex = safeStorage.isEncryptionAvailable() ? safeStorage.decryptString(buf) : buf.toString('utf-8')
+      let hex: string
+      let shouldReEncrypt = false
+      if (await safeStorage.isAsyncEncryptionAvailable()) {
+        const res = await safeStorage.decryptStringAsync(buf)
+        hex = res.result
+        shouldReEncrypt = res.shouldReEncrypt
+      } else {
+        hex = buf.toString('utf-8')
+      }
       const key = Buffer.from(hex, 'hex')
       if (key.length !== 32) return
       if (aesGcmDecrypt(key, this.envelope.verifier) === VERIFIER_PLAIN) {
         this.e2eeKey = key
         this.rebuildUnlockedCache()
+        if (shouldReEncrypt) void this.cacheKeyInSafeStorage(key)
       }
     } catch {
       this.e2eeKey = null
     }
   }
 
-  private cacheKeyInSafeStorage (key: Buffer): void {
+  private async cacheKeyInSafeStorage (key: Buffer): Promise<void> {
     try {
       const hex = key.toString('hex')
-      const wrapped = safeStorage.isEncryptionAvailable()
-        ? safeStorage.encryptString(hex).toString('base64')
+      const avail = await safeStorage.isAsyncEncryptionAvailable()
+      const wrapped = avail
+        ? (await safeStorage.encryptStringAsync(hex)).toString('base64')
         : Buffer.from(hex, 'utf-8').toString('base64')
       const tmp = `${this.keyPath}.tmp`
       fs.writeFileSync(tmp, wrapped, 'utf-8')
@@ -188,22 +198,27 @@ export class PasswordVault {
     }
   }
 
-  private encryptLegacy (plain: string): string {
-    return safeStorage.isEncryptionAvailable()
-      ? safeStorage.encryptString(plain).toString('base64')
+  private async encryptLegacy (plain: string): Promise<string> {
+    const avail = await safeStorage.isAsyncEncryptionAvailable()
+    return avail
+      ? (await safeStorage.encryptStringAsync(plain)).toString('base64')
       : Buffer.from(plain, 'utf-8').toString('base64')
   }
 
-  private decryptLegacy (encoded: string): string {
+  private async decryptLegacy (encoded: string): Promise<string> {
     const buf = Buffer.from(encoded, 'base64')
-    return safeStorage.isEncryptionAvailable() ? safeStorage.decryptString(buf) : buf.toString('utf-8')
+    if (await safeStorage.isAsyncEncryptionAvailable()) {
+      const { result } = await safeStorage.decryptStringAsync(buf)
+      return result
+    }
+    return buf.toString('utf-8')
   }
 
-  setupMasterPassword (masterPassword: string): { ok: boolean; error?: string } {
+  async setupMasterPassword (masterPassword: string): Promise<{ ok: boolean; error?: string }> {
     const pw = masterPassword.trim()
     if (pw.length < 6) return { ok: false, error: 'Master Password must be at least 6 characters.' }
     if (this.envelope) {
-      return { ok: this.unlockMasterPassword(pw), error: 'Vault is already E2EE encrypted; unlocked instead.' }
+      return { ok: await this.unlockMasterPassword(pw), error: 'Vault is already E2EE encrypted; unlocked instead.' }
     }
 
     const salt = crypto.randomBytes(16).toString('base64')
@@ -213,7 +228,7 @@ export class PasswordVault {
 
     for (const item of this.legacyItems) {
       try {
-        const plainPassword = this.decryptLegacy(item.encryptedPassword)
+        const plainPassword = await this.decryptLegacy(item.encryptedPassword)
         records.push({
           id: item.id,
           origin: item.origin,
@@ -236,7 +251,7 @@ export class PasswordVault {
       items: records
     }
     this.e2eeKey = key
-    this.cacheKeyInSafeStorage(key)
+    await this.cacheKeyInSafeStorage(key)
     this.saveEnvelope()
     this.rebuildUnlockedCache()
     if (fs.existsSync(this.legacyPath)) {
@@ -250,13 +265,13 @@ export class PasswordVault {
     return { ok: true }
   }
 
-  unlockMasterPassword (masterPassword: string): boolean {
+  async unlockMasterPassword (masterPassword: string): Promise<boolean> {
     if (!this.envelope) return false
     try {
       const key = deriveKey(masterPassword.trim(), this.envelope.salt)
       if (aesGcmDecrypt(key, this.envelope.verifier) !== VERIFIER_PLAIN) return false
       this.e2eeKey = key
-      this.cacheKeyInSafeStorage(key)
+      await this.cacheKeyInSafeStorage(key)
       this.rebuildUnlockedCache()
       return true
     } catch {
@@ -274,7 +289,7 @@ export class PasswordVault {
     }
     if (!this.envelope) {
       this.envelope = remote
-      this.tryAutoUnlockFromSafeStorage()
+      void this.tryAutoUnlockFromSafeStorage()
       this.saveEnvelope()
       return true
     }
@@ -323,7 +338,7 @@ export class PasswordVault {
       .map((i) => ({ id: i.id, origin: i.origin, username: i.username, note: i.note }))
   }
 
-  getDetail (id: string): VaultDetail | null {
+  async getDetail (id: string): Promise<VaultDetail | null> {
     if (this.envelope) {
       const entry = this.unlockedEntries.get(id)
       return entry
@@ -337,7 +352,7 @@ export class PasswordVault {
         id: found.id,
         origin: found.origin,
         username: found.username,
-        password: this.decryptLegacy(found.encryptedPassword),
+        password: await this.decryptLegacy(found.encryptedPassword),
         note: found.note
       }
     } catch {
@@ -345,7 +360,13 @@ export class PasswordVault {
     }
   }
 
-  upsertCredential (id: string | null, rawUrl: string, username: string, password: string, note?: string): VaultListItem | null {
+  async upsertCredential (
+    id: string | null,
+    rawUrl: string,
+    username: string,
+    password: string,
+    note?: string
+  ): Promise<VaultListItem | null> {
     const origin = normalizeOrigin(rawUrl)
     if (!origin || !password) return null
     const cleanUser = username.trim()
@@ -365,7 +386,7 @@ export class PasswordVault {
       return { id: itemId, origin, username: cleanUser, note: cleanNote }
     }
 
-    const encryptedPassword = this.encryptLegacy(password)
+    const encryptedPassword = await this.encryptLegacy(password)
     if (id) {
       const existing = this.legacyItems.find((i) => i.id === id)
       if (existing) {
@@ -408,24 +429,24 @@ export class PasswordVault {
     return true
   }
 
-  hasExactCredential (rawUrl: string, username: string, password: string): boolean {
-    const existing = this.getCredentialsForURL(rawUrl)
+  async hasExactCredential (rawUrl: string, username: string, password: string): Promise<boolean> {
+    const existing = await this.getCredentialsForURL(rawUrl)
     return existing.some((c) => c.username === username && c.password === password)
   }
 
-  hasDifferentPasswordForUser (rawUrl: string, username: string, password: string): boolean {
-    const existing = this.getCredentialsForURL(rawUrl)
+  async hasDifferentPasswordForUser (rawUrl: string, username: string, password: string): Promise<boolean> {
+    const existing = await this.getCredentialsForURL(rawUrl)
     return existing.some((c) => c.username === username && c.password !== password)
   }
 
-  saveCredential (rawUrl: string, username: string, password: string): boolean {
+  async saveCredential (rawUrl: string, username: string, password: string): Promise<boolean> {
     const origin = normalizeOrigin(rawUrl)
     if (!origin || !password) return false
-    const existing = this.getCredentialsForURL(rawUrl).find((c) => c.username === username)
-    return Boolean(this.upsertCredential(existing?.id || null, origin, username, password))
+    const existing = (await this.getCredentialsForURL(rawUrl)).find((c) => c.username === username)
+    return Boolean(await this.upsertCredential(existing?.id || null, origin, username, password))
   }
 
-  importCSV (csvContent: string): number {
+  async importCSV (csvContent: string): Promise<number> {
     const rows = parseCSV(csvContent)
     if (rows.length < 2) return 0
     const header = rows[0].map((h) => h.trim().toLowerCase())
@@ -442,12 +463,12 @@ export class PasswordVault {
       const username = (cols[userIdx] || '').trim()
       const password = cols[passIdx] || ''
       if (!rawUrl || !password) continue
-      if (this.saveCredential(rawUrl, username, password)) imported++
+      if (await this.saveCredential(rawUrl, username, password)) imported++
     }
     return imported
   }
 
-  getCredentialsForURL (pageUrl: string): CredentialPromptItem[] {
+  async getCredentialsForURL (pageUrl: string): Promise<CredentialPromptItem[]> {
     const origin = normalizeOrigin(pageUrl)
     if (!origin) return []
     if (this.envelope) {
@@ -464,7 +485,7 @@ export class PasswordVault {
     for (const item of this.legacyItems) {
       if (item.origin !== origin) continue
       try {
-        out.push({ id: item.id, username: item.username, password: this.decryptLegacy(item.encryptedPassword) })
+        out.push({ id: item.id, username: item.username, password: await this.decryptLegacy(item.encryptedPassword) })
       } catch {
         // skip
       }
