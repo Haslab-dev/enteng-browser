@@ -132,8 +132,18 @@ declare global {
       viewSource: () => void
       clearOriginData: () => Promise<boolean>
       pasteTextToActiveTab: (text: string) => void
-      saveNoteClip: (payload: { id?: string | null; title: string; content: string; tag?: string }) => void
+      saveNoteClip: (payload: {
+        id?: string | null
+        kind?: 'note' | 'account'
+        title: string
+        content: string
+        username?: string
+        password?: string
+        tag?: string
+      }) => void
       deleteNoteClip: (id: string) => void
+      cancelWebAuthn: (reqId: string) => void
+      openWebAuthnExternal: (reqId: string) => void
       closePeek: () => void
       expandPeek: () => void
       setOverlayOpen: (open: boolean) => void
@@ -206,6 +216,7 @@ export function showToast (msg: string): void {
 export function syncOverlays (): void {
   const hasPassBanner = Boolean(ui.state?.pendingSaveCredential)
   const hasPermPrompt = Boolean(ui.state?.pendingPermission)
+  const hasWebAuthnPrompt = Boolean(ui.state?.webauthnPrompt)
   // CR-2026.12-PLATFORM-01 WS-02: the crash card lives in the UI layer, which the
   // main process paints above page views. Raise it whenever the active tab is dead
   // or frozen, otherwise a blank WebContentsView would cover the recovery card.
@@ -233,7 +244,8 @@ export function syncOverlays (): void {
     ui.presetModalOpen ||
     ui.sidebarPeeking ||
     hasPassBanner ||
-    hasPermPrompt
+    hasPermPrompt ||
+    hasWebAuthnPrompt
   window.enteng.setOverlayOpen(needsUiTop)
 
   const hasLive = Boolean(ui.state?.activeTabId) && !ui.historyOpen && !ui.readerOpen && ui.scratchpadMode !== 'overlay'

@@ -52,6 +52,7 @@
         "NSCameraUsageDescription": "Enteng uses your camera for video calls and websites you allow.",
         "NSMicrophoneUsageDescription": "Enteng uses your microphone for voice/video calls and websites you allow.",
         "NSLocationWhenInUseUsageDescription": "Enteng shares your location only with websites you allow.",
+        "NSBluetoothAlwaysUsageDescription": "Enteng uses Bluetooth for passkeys and FIDO2 security keys.",
         "CFBundleURLTypes": [
           {
             "CFBundleURLName": "Web URL",

@@ -296,6 +296,18 @@ app.on('open-url', (event, url) => {
 })
 
 app.whenReady().then(async () => {
+  if (process.platform === 'darwin' && typeof app.configureWebAuthn === 'function') {
+    try {
+      app.configureWebAuthn({
+        touchID: {
+          keychainAccessGroup: 'com.hasdev.enteng.webauthn',
+          promptReason: 'authenticate with $1'
+        }
+      })
+    } catch {
+      // Requires keychain-access-groups entitlement on signed macOS builds
+    }
+  }
   const store = new StateStore()
   const initialData = store.load()
 

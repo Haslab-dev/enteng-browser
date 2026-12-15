@@ -364,6 +364,7 @@ export function mountOverlaysSolid (onBeforeReaderOpen: () => void, onBeforeHist
   const historySearchInputEl = $<HTMLInputElement>('history-search-input')
   const btnClearHistoryEl = $<HTMLButtonElement>('btn-clear-history')
   const downloadsListEl = $<HTMLElement>('downloads-list')
+  const webauthnOverlayEl = $<HTMLElement>('webauthn-overlay')
 
   readerArticleEl.innerHTML = ''
   solidRender(() => <ReaderArticleView />, readerArticleEl)
@@ -373,6 +374,9 @@ export function mountOverlaysSolid (onBeforeReaderOpen: () => void, onBeforeHist
 
   downloadsListEl.innerHTML = ''
   solidRender(() => <DownloadsList />, downloadsListEl)
+
+  webauthnOverlayEl.innerHTML = ''
+  solidRender(() => <WebAuthnModal hostEl={webauthnOverlayEl} />, webauthnOverlayEl)
 
   createRoot(() => {
     createEffect(() => {
@@ -468,4 +472,59 @@ export function mountOverlaysSolid (onBeforeReaderOpen: () => void, onBeforeHist
   $('tb-downloads').onclick = () => toggleDownloadsDrawer()
   $('dl-drawer-close').onclick = () => toggleDownloadsDrawer(false)
   $('dl-clear-done').onclick = () => window.enteng.clearCompletedDownloads()
+}
+
+function WebAuthnModal (props: { hostEl: HTMLElement }) {
+  const prompt = () => appState()?.webauthnPrompt || null
+
+  createEffect(() => {
+    const active = Boolean(prompt())
+    props.hostEl.classList.toggle('hidden', !active)
+    syncOverlays()
+  })
+
+  return (
+    <Show when={prompt()}>
+      {(p) => (
+        <div class="webauthn-card">
+          <div class="webauthn-hdr">
+            <span class="webauthn-icon">
+              <Icon name="key" size={18} />
+            </span>
+            <div class="webauthn-title-wrap">
+              <div class="webauthn-title">
+                {p().kind === 'create' ? 'Register Passkey / Security Key' : 'Verify Security Key / Passkey'}
+              </div>
+              <div class="webauthn-rp">{p().rpId}</div>
+            </div>
+          </div>
+          <div class="webauthn-body">
+            <div class="webauthn-status">
+              <span class="webauthn-pulse" aria-hidden="true" />
+              <span>Insert and touch your USB security key (FIDO2 / YubiKey)...</span>
+            </div>
+            <p class="webauthn-note">
+              iCloud Keychain &amp; Phone QR passkeys require an Apple-entitled browser. You can open this page in your default browser if you don&apos;t have a USB security key.
+            </p>
+          </div>
+          <div class="webauthn-actions">
+            <button
+              type="button"
+              class="pill-btn"
+              onClick={() => window.enteng.openWebAuthnExternal(p().reqId)}
+            >
+              Open in Default Browser
+            </button>
+            <button
+              type="button"
+              class="pill-btn primary-green"
+              onClick={() => window.enteng.cancelWebAuthn(p().reqId)}
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
+    </Show>
+  )
 }

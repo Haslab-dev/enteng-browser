@@ -803,35 +803,59 @@ function registerWebContentsIPC (services: SharedServices, resolveBm: ResolveBm)
       void view.webContents.insertText(text)
     }
   })
-  ipcMain.on('notes:save', (e, payload: { id?: string | null; title: string; content: string; tag?: string }) => {
-    const bm = resolveBm(e.sender.id)
-    const title = (payload?.title || '').trim()
-    const content = payload?.content || ''
-    const tag = payload?.tag?.trim() || undefined
-    if (!content.trim()) return
-    const now = Date.now()
-    const list = services.shared.notesClipboard
-    if (payload?.id) {
-      const existing = list.find((n) => n.id === payload.id)
-      if (existing) {
-        existing.title = title || content.slice(0, 32)
-        existing.content = content
-        existing.tag = tag
-        existing.updatedAt = now
+  ipcMain.on(
+    'notes:save',
+    (
+      e,
+      payload: {
+        id?: string | null
+        kind?: 'note' | 'account'
+        title: string
+        content: string
+        username?: string
+        password?: string
+        tag?: string
       }
-    } else {
-      list.unshift({
-        id: `note-${now}-${Math.random().toString(36).slice(2, 6)}`,
-        title: title || content.slice(0, 32),
-        content,
-        tag,
-        updatedAt: now
-      })
+    ) => {
+      const bm = resolveBm(e.sender.id)
+      const kind: 'note' | 'account' = payload?.kind === 'account' ? 'account' : 'note'
+      const title = (payload?.title || '').trim()
+      const content = payload?.content || ''
+      const username = payload?.username?.trim() || undefined
+      const password = payload?.password || undefined
+      const tag = payload?.tag?.trim() || undefined
+      if (!content.trim() && !username && !password) return
+      const fallbackTitle = title || username || content.slice(0, 32) || 'Untitled'
+      const now = Date.now()
+      const list = services.shared.notesClipboard
+      if (payload?.id) {
+        const existing = list.find((n) => n.id === payload.id)
+        if (existing) {
+          existing.kind = kind
+          existing.title = fallbackTitle
+          existing.content = content
+          existing.username = username
+          existing.password = password
+          existing.tag = tag
+          existing.updatedAt = now
+        }
+      } else {
+        list.unshift({
+          id: `note-${now}-${Math.random().toString(36).slice(2, 6)}`,
+          kind,
+          title: fallbackTitle,
+          content,
+          username,
+          password,
+          tag,
+          updatedAt: now
+        })
+      }
+      if (bm) services.saveSharedState(bm)
+      bm?.emitStatePublic()
+      services.broadcastShared(bm?.windowId)
     }
-    if (bm) services.saveSharedState(bm)
-    bm?.emitStatePublic()
-    services.broadcastShared(bm?.windowId)
-  })
+  )
   ipcMain.on('notes:delete', (e, id: string) => {
     const bm = resolveBm(e.sender.id)
     const idx = services.shared.notesClipboard.findIndex((n) => n.id === id)
@@ -918,6 +942,77 @@ function registerWebContentsIPC (services: SharedServices, resolveBm: ResolveBm)
         }
         break
       }
+    }
+  })
+
+  ipcMain.on(
+    'webauthn:state',
+    (
+      e,
+      payload: {
+        phase: 'start' | 'end'
+        reqId: string
+        kind?: 'get' | 'create'
+        rpId?: string
+        origin?: string
+      }
+    ) => {
+      const bm = resolveBm(e.sender.id)
+      if (!bm || !payload?.reqId) return
+      let tabId = ''
+      for (const [id, view] of bm.views.entries()) {
+        if (view.webContents.id === e.sender.id) {
+          tabId = id
+          break
+        }
+      }
+      if (!tabId) return
+      if (payload.phase === 'start') {
+        bm.webauthnPrompt = {
+          reqId: payload.reqId,
+          tabId,
+          kind: payload.kind === 'create' ? 'create' : 'get',
+          rpId: payload.rpId || 'this site',
+          origin: payload.origin || ''
+        }
+        bm.emitStatePublic()
+      } else if (payload.phase === 'end' && bm.webauthnPrompt?.reqId === payload.reqId) {
+        bm.webauthnPrompt = null
+        bm.emitStatePublic()
+      }
+    }
+  )
+
+  ipcMain.on('webauthn:cancel', (e, reqId: string) => {
+    const bm = resolveBm(e.sender.id)
+    if (!bm) return
+    const prompt = bm.webauthnPrompt
+    if (prompt && (!reqId || prompt.reqId === reqId)) {
+      const view = bm.views.get(prompt.tabId)
+      if (view && !view.webContents.isDestroyed()) {
+        view.webContents.send('webauthn:abort', prompt.reqId)
+      }
+      bm.webauthnPrompt = null
+      bm.emitStatePublic()
+    }
+  })
+
+  ipcMain.on('webauthn:openExternal', (e, reqId: string) => {
+    const bm = resolveBm(e.sender.id)
+    if (!bm) return
+    const prompt = bm.webauthnPrompt
+    const targetTabId = prompt?.tabId || bm.activeTabId
+    const tab = targetTabId ? bm.tabs.find((t) => t.id === targetTabId) : undefined
+    if (prompt && (!reqId || prompt.reqId === reqId)) {
+      const view = bm.views.get(prompt.tabId)
+      if (view && !view.webContents.isDestroyed()) {
+        view.webContents.send('webauthn:abort', prompt.reqId)
+      }
+      bm.webauthnPrompt = null
+      bm.emitStatePublic()
+    }
+    if (tab?.url && /^https?:\/\//i.test(tab.url)) {
+      void shell.openExternal(tab.url)
     }
   })
 }

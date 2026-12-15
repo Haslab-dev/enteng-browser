@@ -529,3 +529,80 @@ document.addEventListener(
   },
   true
 )
+
+// 6. WebAuthn / Passkey prompt bridge so interactive security key / passkey requests
+// surface a native browser modal with USB key guidance, Cancel, and Open Externally.
+try {
+  const webauthnShim = `(() => {
+    try {
+      const creds = navigator.credentials;
+      if (!creds || creds.__entengWebAuthnPatched) return;
+      creds.__entengWebAuthnPatched = true;
+      const activeAborts = new Map();
+      window.addEventListener('message', (ev) => {
+        if (ev.source !== window || !ev.data || ev.data.__entengWebAuthn !== 'abort') return;
+        const ac = activeAborts.get(ev.data.reqId);
+        if (ac) {
+          activeAborts.delete(ev.data.reqId);
+          try { ac.abort(new DOMException('The operation was aborted.', 'NotAllowedError')); } catch {}
+        }
+      });
+      const wrapMethod = (methodName, kind) => {
+        const orig = typeof creds[methodName] === 'function' ? creds[methodName].bind(creds) : null;
+        if (!orig) return;
+        creds[methodName] = (options) => {
+          if (!options || !options.publicKey || options.mediation === 'conditional') {
+            return orig(options);
+          }
+          const reqId = 'wa-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
+          const ac = new AbortController();
+          if (options.signal) {
+            if (options.signal.aborted) {
+              try { ac.abort(options.signal.reason); } catch { ac.abort(); }
+            } else {
+              options.signal.addEventListener('abort', () => {
+                try { ac.abort(options.signal.reason); } catch { ac.abort(); }
+              }, { once: true });
+            }
+          }
+          activeAborts.set(reqId, ac);
+          const pk = options.publicKey || {};
+          const rpId = pk.rpId || (pk.rp && pk.rp.id) || location.hostname;
+          window.postMessage({ __entengWebAuthn: 'start', reqId, kind, rpId, origin: location.origin }, '*');
+          const nextOpts = Object.assign({}, options, { signal: ac.signal });
+          return Promise.resolve(orig(nextOpts)).finally(() => {
+            activeAborts.delete(reqId);
+            window.postMessage({ __entengWebAuthn: 'end', reqId }, '*');
+          });
+        };
+      };
+      wrapMethod('get', 'get');
+      wrapMethod('create', 'create');
+    } catch {}
+  })();`
+  void webFrame.executeJavaScript(webauthnShim)
+} catch {
+  // ignore in restricted frames
+}
+
+window.addEventListener('message', (ev) => {
+  if (ev.source !== window || !ev.data || typeof ev.data !== 'object') return
+  if (ev.data.__entengWebAuthn === 'start') {
+    ipcRenderer.send('webauthn:state', {
+      phase: 'start',
+      reqId: String(ev.data.reqId || ''),
+      kind: ev.data.kind === 'create' ? 'create' : 'get',
+      rpId: String(ev.data.rpId || ''),
+      origin: String(ev.data.origin || '')
+    })
+  } else if (ev.data.__entengWebAuthn === 'end') {
+    ipcRenderer.send('webauthn:state', {
+      phase: 'end',
+      reqId: String(ev.data.reqId || '')
+    })
+  }
+})
+
+ipcRenderer.on('webauthn:abort', (_e, reqId: string) => {
+  window.postMessage({ __entengWebAuthn: 'abort', reqId }, '*')
+})

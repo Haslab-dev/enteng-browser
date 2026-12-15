@@ -140,9 +140,18 @@ const api = {
   viewSource: () => ipcRenderer.send('tab:viewSource'),
   clearOriginData: (): Promise<boolean> => ipcRenderer.invoke('tab:clearOriginData'),
   pasteTextToActiveTab: (text: string) => ipcRenderer.send('tab:pasteText', text),
-  saveNoteClip: (payload: { id?: string | null; title: string; content: string; tag?: string }) =>
-    ipcRenderer.send('notes:save', payload),
+  saveNoteClip: (payload: {
+    id?: string | null
+    kind?: 'note' | 'account'
+    title: string
+    content: string
+    username?: string
+    password?: string
+    tag?: string
+  }) => ipcRenderer.send('notes:save', payload),
   deleteNoteClip: (id: string) => ipcRenderer.send('notes:delete', id),
+  cancelWebAuthn: (reqId: string) => ipcRenderer.send('webauthn:cancel', reqId),
+  openWebAuthnExternal: (reqId: string) => ipcRenderer.send('webauthn:openExternal', reqId),
   closePeek: () => ipcRenderer.send('peek:close'),
   expandPeek: () => ipcRenderer.send('peek:expand'),
   setOverlayOpen: (open: boolean) => ipcRenderer.send('ui:overlayOpen', open),

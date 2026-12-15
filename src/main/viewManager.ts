@@ -13,6 +13,7 @@ import {
   ShortcutItem,
   Space,
   TabState,
+  WebAuthnPromptState,
   WorkspacePreset
 } from '../shared/types'
 import * as bookmarkOps from './bookmarkOps'
@@ -63,6 +64,7 @@ export class BrowserManager implements BrowserWindowController {
   peekUrl: string | null = null
   pendingSaveCredential: PendingCredentialPrompt | null = null
   pendingPermissionQueue: PendingPermissionEntry[] = []
+  webauthnPrompt: WebAuthnPromptState | null = null
   overlayOpen = false
   private scratchpadSplitWidth = 0
   private mruTabIds: string[] = []
@@ -986,6 +988,10 @@ export class BrowserManager implements BrowserWindowController {
       downloads: this.downloadHistory,
       permissions: this.permissions,
       pendingPermission: this.pendingPermissionQueue[0]?.prompt || null,
+      webauthnPrompt:
+        this.webauthnPrompt && this.tabs.some((t) => t.id === this.webauthnPrompt?.tabId && !t.sleeping)
+          ? this.webauthnPrompt
+          : null,
       syncStatus: this.services.syncMgr.getStatus(),
       historyCount: this.services.history.count(),
       vaultCount: this.services.vault.count(),

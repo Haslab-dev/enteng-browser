@@ -230,10 +230,21 @@ export interface PendingCredentialPrompt {
 
 export interface NoteClipItem {
   id: string
+  kind?: 'note' | 'account'
   title: string
   content: string
+  username?: string
+  password?: string
   tag?: string
   updatedAt: number
+}
+
+export interface WebAuthnPromptState {
+  reqId: string
+  tabId: string
+  kind: 'get' | 'create'
+  rpId: string
+  origin: string
 }
 
 export interface AppStateSnapshot {
@@ -260,6 +271,7 @@ export interface AppStateSnapshot {
   downloads: DownloadStatus[]
   permissions: Record<string, Record<string, PermissionDecision>>
   pendingPermission: PendingPermissionPrompt | null
+  webauthnPrompt?: WebAuthnPromptState | null
   syncStatus?: SyncStatus
   historyCount: number
   vaultCount: number

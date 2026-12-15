@@ -1,4 +1,4 @@
-import { app, desktopCapturer, session, Session } from 'electron'
+import { app, desktopCapturer, dialog, session, Session } from 'electron'
 import { URL } from 'url'
 import { DownloadStatus, PermissionDecision } from '../shared/types'
 import { AdblockManager } from './adblocker'
@@ -274,6 +274,27 @@ export class SessionManager {
       }
       callback({})
     }, { useSystemPicker: true })
+
+    sess.on('select-webauthn-account', (_event, details, callback) => {
+      const accounts = details.accounts || []
+      if (accounts.length <= 1) {
+        callback(accounts[0]?.credentialId ?? null)
+        return
+      }
+      const labels = accounts.map((a) => a.displayName || a.name || a.credentialId)
+      void dialog
+        .showMessageBox({
+          type: 'question',
+          title: 'Choose Passkey',
+          message: `Select an account for ${details.relyingPartyId}`,
+          buttons: [...labels, 'Cancel'],
+          cancelId: labels.length
+        })
+        .then(({ response }) => {
+          callback(response < accounts.length ? accounts[response].credentialId : null)
+        })
+        .catch(() => callback(null))
+    })
 
     // Download manager hook (250ms throttled progress updates, no full-state churn)
     sess.on('will-download', (_event, item) => {

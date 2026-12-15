@@ -13,6 +13,7 @@ import {
   Space,
   TabState,
   UrlRoutingRule,
+  WebAuthnPromptState,
   WorkspacePreset
 } from '../shared/types'
 import { AdblockManager } from './adblocker'
@@ -79,6 +80,7 @@ export interface BrowserWindowController {
   overlayOpen: boolean
   pendingSaveCredential: PendingCredentialPrompt | null
   pendingPermissionQueue: PendingPermissionEntry[]
+  webauthnPrompt: WebAuthnPromptState | null
 
   ownsWebContents(wcId: number): boolean
   sendDownloadProgress(dl: DownloadStatus): void
